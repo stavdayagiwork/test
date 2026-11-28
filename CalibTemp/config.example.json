@@ -18,7 +18,8 @@
       "camera": "CTS_GEN_9",
       "files": [
         {"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"},
-        {"name": "Line Deformation", "relative": "CameraMatching\\CameraMatching_Master.csv"}
+        {"name": "Line Deformation", "relative": "CameraMatching\\CameraMatching_Master.csv"},
+        {"name": "Intensity Matching", "relative": "GainOffset_Master.bin"}
       ]
     },
     "temperature": {
