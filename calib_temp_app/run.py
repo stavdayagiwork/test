@@ -23,6 +23,13 @@ from app.sources import build_sources  # noqa: E402
 from app.store import RecordStore  # noqa: E402
 
 
+def _already_running(cfg: dict) -> bool:
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex((cfg["http_host"], int(cfg["http_port"]))) == 0
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=os.path.join(HERE, "config.json"))
@@ -36,6 +43,13 @@ def main() -> None:
         shutil.copyfile(example, args.config)
         print(f"Created {args.config} from example (simulated sources). Edit it and restart.")
     cfg = load_config(args.config)
+    url = f"http://{cfg['http_host']}:{cfg['http_port']}/"
+    if _already_running(cfg):
+        # Second launch (e.g. double-click twice): show the running instance and exit.
+        print(f"Already running at {url}")
+        if not args.no_browser:
+            webbrowser.open(url)
+        return
 
     log_path = os.path.join(os.path.dirname(cfg["store_path"]), "app.log")
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
@@ -57,7 +71,6 @@ def main() -> None:
     run_periodic(live.poll_once, cfg["live_interval_s"], stop, "live")
 
     httpd = serve(cfg, store, scanner, live, scan_lock)
-    url = f"http://{cfg['http_host']}:{cfg['http_port']}/"
     logging.info("Serving %s  store=%s", url, cfg["store_path"])
     if not args.no_browser:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
