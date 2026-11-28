@@ -1,19 +1,10 @@
-"""Local HTTP server: JSON API + static UI. Standard library only."""
+"""Builds the view model the UI renders (pure data, no UI toolkit)."""
 from __future__ import annotations
 
-import json
-import logging
-import os
-import threading
 from datetime import datetime
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
 
 from .scanner import LivePoller, Scanner
 from .store import RecordStore
-
-log = logging.getLogger(__name__)
-STATIC = os.path.join(os.path.dirname(__file__), "static")
 
 # Worst first: drives the card's overall status.
 _RANK = {"out_band": 0, "pending": 1, "stale_live": 2, "no_live": 3, "in_band": 4, "never_run": 5}
@@ -81,58 +72,7 @@ def build_state(cfg: dict, store: RecordStore, scanner: Scanner, live: LivePolle
     }
 
 
-def make_handler(cfg, store, scanner, live, scan_lock: threading.Lock):
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, fmt, *args):
-            log.debug("http " + fmt, *args)
-
-        def _json(self, obj, code=200):
-            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_GET(self):
-            u = urlparse(self.path)
-            if u.path == "/api/state":
-                return self._json(build_state(cfg, store, scanner, live))
-            if u.path == "/api/history":
-                q = parse_qs(u.query)
-                key = (q.get("key") or [""])[0]
-                recs = [r for r in store.all() if r.calibration == key]
-                recs.sort(key=lambda r: (datetime.fromisoformat(r.event_time), r.channel), reverse=True)
-                return self._json([r.to_dict() for r in recs])
-            if u.path in ("/", "/index.html"):
-                return self._file("index.html", "text/html; charset=utf-8")
-            self._json({"error": "not found"}, 404)
-
-        def do_POST(self):
-            if urlparse(self.path).path == "/api/scan":
-                if not scan_lock.acquire(blocking=False):
-                    return self._json({"written": 0, "busy": True})
-                try:
-                    n = scanner.scan_once()
-                finally:
-                    scan_lock.release()
-                live.poll_once()
-                return self._json({"written": n})
-            self._json({"error": "not found"}, 404)
-
-        def _file(self, name, ctype):
-            with open(os.path.join(STATIC, name), "rb") as f:
-                body = f.read()
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-    return Handler
-
-
-def serve(cfg, store, scanner, live, scan_lock) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((cfg["http_host"], int(cfg["http_port"])),
-                               make_handler(cfg, store, scanner, live, scan_lock))
+def history(store: RecordStore, key: str) -> list:
+    recs = [r for r in store.all() if r.calibration == key]
+    recs.sort(key=lambda r: (datetime.fromisoformat(r.event_time), r.channel), reverse=True)
+    return [r.to_dict() for r in recs]

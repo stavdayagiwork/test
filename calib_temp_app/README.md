@@ -2,14 +2,14 @@
 
 For each lens calibration this app finds when it last ran and takes the CTS camera temperature (Master and Slave) that the ACQ logged at that moment. It stores that value permanently and shows how far the current camera temperature is from it.
 
-UI: "Return to Calibration" (design concept 3). It uses Python 3.8+ and only the standard library, so there is nothing to install.
+Native Windows desktop window (tkinter), titled "Return to Calibration" (design concept 3). It opens no network port and needs no browser. It uses Python 3.8+ and only the standard library, so there is nothing to install.
 
-![main](docs/screenshot.png)
+![main](../ci-screens/ui-main.png)
 
 ## Run
 
 ```
-python run.py                             creates config.json on first run, opens http://127.0.0.1:8765/
+python run.py                             opens the window; creates config.json on first run
 python run.py --config config.mock.json   simulated data
 python -m unittest discover -s tests      tests
 ```
@@ -41,7 +41,7 @@ C:\Falcon\Data\Machine\<machine>\Cameras\CTS_GEN_9\Calibration\<lens>\MicronToRo
 ```
 CalibFileEventSource ─► Scanner (every scan_interval_s) ─► RecordStore (data/calibration_temps.jsonl)
 CtsLogHistory ────────┘                                         │
-CtsLogLive ──────────► LivePoller (every live_interval_s) ─► /api/state ─► UI
+CtsLogLive ──────────► LivePoller (every live_interval_s) ─► state.build_state ─► tkinter window (refresh 2 s)
 ```
 
 - **Store**: append-only JSON Lines.
@@ -66,10 +66,14 @@ CtsLogLive ──────────► LivePoller (every live_interval_s) 
 
 ## Windows EXE
 
-Every push that touches `calib_temp_app/` triggers the GitHub Actions workflow `Build CalibTemp.exe` on `windows-latest`. The workflow runs the tests, builds the EXE with PyInstaller (one file), checks that the EXE serves the API and the UI, and uploads the artifact `CalibTemp-windows`.
+Every push that touches `calib_temp_app/` triggers the GitHub Actions workflow `Build CalibTemp.exe` on `windows-latest`. The workflow:
 
-To download it: GitHub → Actions → Build CalibTemp.exe → latest run → Artifacts.
+1. Runs the tests.
+2. Builds a single-file windowed EXE.
+3. Renders the real window on simulated data and saves screenshots to `ci-screens/`.
+4. Checks that the EXE starts with the default config even when no machine is present.
+5. Commits the result to `CalibTemp/` on the branch.
 
-- Put `CalibTemp.exe` in its own folder, for example `C:\CalibTemp\`. On first run it creates `config.json` and `data\` next to itself.
-- Double-click the EXE. A console window shows the log, and the browser opens http://127.0.0.1:8765/.
-- To start it automatically, use Task Scheduler → At log on → `C:\CalibTemp\CalibTemp.exe --no-browser`.
+- Put the `CalibTemp` folder in `C:\CalibTemp\`. On first run it creates `config.json` and `data\` (store and `app.log`) next to the EXE.
+- Double-click `CalibTemp.exe` to open the window. A second launch shows "already running" instead of starting a second scanner (Windows named mutex).
+- To start it automatically: Task Scheduler → At log on → `C:\CalibTemp\CalibTemp.exe`. Run it as the operator user, not SYSTEM, so it can reach `\\10.0.10.1\c$`.
