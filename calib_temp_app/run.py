@@ -121,7 +121,8 @@ def selftest(outdir, cfg, store, scanner, live, scan_lock) -> int:
     scanner.scan_once()
     live.poll_once()
     root = tk.Tk()
-    root.geometry("1500x940+0+0")
+    sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+    root.geometry(f"{min(1500, sw)}x{min(940, sh - 40)}+0+0")
     app = App(root, cfg, store, scanner, live, scan_lock)
     for _ in range(20):
         root.update()

@@ -238,37 +238,37 @@ class LensRow(tk.Frame):
         super().__init__(parent, bg=PANEL, highlightthickness=1, highlightbackground=LINE,
                          padx=20, pady=14, cursor="hand2")
         self.app, self.key, self.F = app, item["key"], F
+        # line 1: lens | delta | (spacer) | status pill + last run
         self.grid_columnconfigure(2, weight=1)
         self.lens = tk.Label(self, text="", font=F["lens"], fg=INK, bg=PANEL, width=6, anchor="w")
-        self.lens.grid(row=0, column=0, rowspan=2, sticky="nw")
+        self.lens.grid(row=0, column=0, sticky="w")
         dbox = tk.Frame(self, bg=PANEL)
-        dbox.grid(row=0, column=1, rowspan=2, sticky="nw", padx=(0, 24))
-        self.delta = tk.Label(dbox, text="", font=F["big"], fg=INK, bg=PANEL, width=4, anchor="w")
-        self.delta.pack(anchor="w")
+        dbox.grid(row=0, column=1, sticky="w")
+        self.delta = tk.Label(dbox, text="", font=F["big"], fg=INK, bg=PANEL, anchor="w")
+        self.delta.pack(side="left")
         self.delta_tag = tk.Label(dbox, text="", font=F["small_b"], fg=HL, bg=PANEL, anchor="w")
-        self.delta_tag.pack(anchor="w")
-
-        chans = tk.Frame(self, bg=PANEL)
-        chans.grid(row=0, column=2, rowspan=2, sticky="nwe")
-        chans.grid_columnconfigure(1, weight=1)
-        self.ch = {}
-        for i, c in enumerate(item["channels"]):
-            name = tk.Label(chans, text=c["channel"], font=F["small_b"], fg=MUTED, bg=PANEL, width=7, anchor="w")
-            name.grid(row=2 * i, column=0, sticky="w")
-            txt = tk.Label(chans, text="", font=F["body"], fg=INK, bg=PANEL, anchor="w")
-            txt.grid(row=2 * i, column=1, sticky="w")
-            bar = DeltaBar(chans)
-            bar.grid(row=2 * i + 1, column=1, sticky="we", pady=(0, 4))
-            self.ch[c["channel"]] = (txt, bar)
-
+        self.delta_tag.pack(side="left", padx=(8, 0), anchor="s", pady=(0, 10))
         right = tk.Frame(self, bg=PANEL)
-        right.grid(row=0, column=3, rowspan=2, sticky="ne", padx=(24, 0))
+        right.grid(row=0, column=3, sticky="e")
         self.pill = tk.Label(right, text="", font=F["bold"], padx=14, pady=6)
         self.pill.pack(anchor="e")
         self.last = tk.Label(right, text="", font=F["small_b"], fg=MUTED, bg=PANEL)
-        self.last.pack(anchor="e", pady=(8, 0))
-        self.note = tk.Label(right, text="", font=F["small_b"], fg=WARN_FG, bg=PANEL, justify="right")
-        self.note.pack(anchor="e")
+        self.last.pack(anchor="e", pady=(6, 0))
+        # line 2: one line per channel across the full width: name | text | bar
+        chans = tk.Frame(self, bg=PANEL)
+        chans.grid(row=1, column=0, columnspan=4, sticky="we", pady=(8, 0))
+        chans.grid_columnconfigure(2, weight=1, minsize=160)
+        self.ch = {}
+        for i, c in enumerate(item["channels"]):
+            tk.Label(chans, text=c["channel"], font=F["small_b"], fg=MUTED, bg=PANEL, width=7,
+                     anchor="w").grid(row=i, column=0, sticky="w")
+            txt = tk.Label(chans, text="", font=F["body"], fg=INK, bg=PANEL, anchor="w", width=46)
+            txt.grid(row=i, column=1, sticky="w", padx=(0, 12))
+            bar = DeltaBar(chans)
+            bar.grid(row=i, column=2, sticky="we", pady=2)
+            self.ch[c["channel"]] = (txt, bar)
+        self.note = tk.Label(self, text="", font=F["small_b"], fg=WARN_FG, bg=PANEL, justify="left", anchor="w")
+        self.note.grid(row=2, column=0, columnspan=4, sticky="w")
         bind_tree(self, "<Button-1>", lambda e: app.open_detail_key(self.key))
 
     def update_from(self, it, tol):
