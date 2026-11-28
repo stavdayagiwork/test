@@ -1,0 +1,65 @@
+"""Entry point: python run.py [--config config.json] [--no-browser]"""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import sys
+import threading
+import webbrowser
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from app.config import load_config  # noqa: E402
+from app.scanner import LivePoller, Scanner, run_periodic  # noqa: E402
+from app.server import serve  # noqa: E402
+from app.sources import build_sources  # noqa: E402
+from app.store import RecordStore  # noqa: E402
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default=os.path.join(HERE, "config.json"))
+    ap.add_argument("--no-browser", action="store_true")
+    args = ap.parse_args()
+
+    if not os.path.exists(args.config):
+        sys.exit(f"Config not found: {args.config}\nCopy config.example.json to config.json and edit it.")
+    cfg = load_config(args.config)
+
+    log_path = os.path.join(os.path.dirname(cfg["store_path"]), "app.log")
+    os.makedirs(os.path.dirname(log_path), exist_ok=True)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                        handlers=[logging.FileHandler(log_path, encoding="utf-8"), logging.StreamHandler()])
+
+    store = RecordStore(cfg["store_path"])
+    events, temps, live_src = build_sources(cfg)
+    scanner = Scanner(cfg, store, events, temps)
+    live = LivePoller(live_src)
+    scan_lock = threading.Lock()
+
+    def locked_scan():
+        with scan_lock:
+            scanner.scan_once()
+
+    stop = threading.Event()
+    run_periodic(locked_scan, cfg["scan_interval_s"], stop, "scanner")
+    run_periodic(live.poll_once, cfg["live_interval_s"], stop, "live")
+
+    httpd = serve(cfg, store, scanner, live, scan_lock)
+    url = f"http://{cfg['http_host']}:{cfg['http_port']}/"
+    logging.info("Serving %s  store=%s", url, cfg["store_path"])
+    if not args.no_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop.set()
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    main()

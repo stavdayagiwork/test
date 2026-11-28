@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Return to Calibration</title>
+<style>
+  :root{
+    --ground:#000; --panel:#060a0d; --line:#17314f; --ink:#fff; --muted:#989998;
+    --green:#007668; --navy:#163050; --hl:#d1e9b9;
+    --spectrum:linear-gradient(90deg,#b7e391 0%,#58c993 17%,#256262 46%,#122f51 100%);
+    --pill-navy:linear-gradient(90deg,#2c6791 0%,#020409 100%);
+    --pill-green:linear-gradient(90deg,#b1dd84 15%,#96c16c 100%);
+    --pill-silver:linear-gradient(90deg,#d0d0d0 15%,#fefffe 100%);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ground);color:var(--ink);font-family:"Open Sans",Arial,sans-serif;line-height:1.23}
+  a{color:var(--hl)}
+  .wrap{max-width:1600px;margin:0 auto;padding:32px 48px;display:flex;flex-direction:column;gap:24px;min-height:100vh}
+  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{font-size:20px;font-weight:700;letter-spacing:3px}
+  h1{margin:0;font-size:38px;font-weight:300}
+  h1 b{color:var(--green);font-weight:400}
+  .grow{flex:1}
+  .chip{height:34px;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border-radius:9999px;border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--ink)}
+  .dot{width:8px;height:8px;border-radius:9999px;background:var(--green)}
+  .chip.err{border-color:#8a5a00}.chip.err .dot{background:#f0a020}
+  .chip.mock .dot{background:var(--muted)}
+  button{font:600 14px "Open Sans",Arial,sans-serif;cursor:pointer}
+  .btn{height:44px;padding:0 22px;border:0;border-radius:9999px;background:var(--spectrum);color:#fff}
+  .btn:disabled{opacity:.5;cursor:default}
+  .sub{font-size:13px;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:24px}
+  .card{background:var(--panel);border:1px solid var(--line);padding:26px;display:flex;flex-direction:column;gap:14px;text-align:left;color:var(--ink);min-height:330px}
+  .card.in_band{border-color:var(--green)}
+  .card:hover{outline:1px solid #2c6791}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .card h2{margin:0;font-size:22px;font-weight:400}
+  .big{font-size:76px;font-weight:300;line-height:1}
+  .big small{font-size:26px}
+  .big.dim{font-size:34px;color:var(--muted)}
+  .bar{position:relative;height:40px;margin-top:4px}
+  .bar .track{position:absolute;left:0;right:0;top:18px;height:4px;border-radius:9999px;background:var(--spectrum)}
+  .bar .band{position:absolute;top:10px;height:20px;border-radius:9999px;border:1px solid var(--hl)}
+  .bar .cal{position:absolute;top:6px;width:2px;height:28px;background:var(--hl)}
+  .bar .live{position:absolute;top:8px;width:24px;height:24px;margin-left:-12px;border-radius:9999px;background:#fff}
+  .scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  .pill{align-self:flex-start;height:34px;display:inline-flex;align-items:center;padding:0 16px;border-radius:9999px;font-size:14px;font-weight:600}
+  .pill.out{background:var(--pill-navy);color:#fff}
+  .pill.in{background:var(--pill-green);color:#000}
+  .pill.wait{background:var(--pill-silver);color:#000}
+  .note{font-size:12px;color:var(--hl)}
+  footer{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:auto}
+  dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:0;width:min(760px,92vw)}
+  dialog::backdrop{background:rgba(0,0,0,.7)}
+  .dlg{padding:28px;display:flex;flex-direction:column;gap:16px}
+  dl{display:grid;grid-template-columns:170px 1fr;gap:8px 16px;margin:0;font-size:14px}
+  dt{color:var(--muted)} dd{margin:0;word-break:break-all}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{background:var(--green);color:#fff;font-weight:400;text-align:left;padding:8px 10px}
+  td{padding:8px 10px;border-bottom:1px solid var(--line)}
+  .x{background:none;border:1px solid var(--line);color:#fff;border-radius:9999px;height:40px;padding:0 18px}
+  .banner{border:1px solid #8a5a00;padding:12px 16px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="brand">CAMTEK</span>
+    <h1><b>Return</b> to Calibration</h1>
+    <span class="grow"></span>
+    <span class="sub">Tolerance</span><span class="chip" id="tol">±0.5 °C</span>
+    <span id="chips"></span>
+    <button class="btn" id="scan">Scan now</button>
+  </header>
+  <div id="banners"></div>
+  <main class="grid" id="grid" aria-live="polite"></main>
+  <footer>
+    <span id="storeinfo"></span>
+    <span class="grow"></span>
+    <span id="times"></span>
+  </footer>
+</div>
+
+<dialog id="dlg"><div class="dlg" id="dlgbody"></div></dialog>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs||{})){
+    if (k === "class") e.className = v;
+    else if (k === "style") e.setAttribute("style", v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k !== null && k !== undefined) e.append(k.nodeType ? k : String(k));
+  return e;
+}
+const f1 = (v) => (v === null || v === undefined) ? "-" : Number(v).toFixed(1);
+const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(1);
+const fmtT = (iso) => iso ? new Date(iso).toLocaleString(undefined,{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "-";
+
+let state = null;
+
+function bar(cal, live, tol){
+  const lo = Math.floor(Math.min(cal - tol, live) - 1), hi = Math.ceil(Math.max(cal + tol, live) + 1);
+  const pct = (v) => ((v - lo) / (hi - lo) * 100).toFixed(2) + "%";
+  const b = el("div",{class:"bar","aria-hidden":"true"},
+    el("div",{class:"track"}),
+    el("div",{class:"band",style:`left:${pct(cal-tol)};width:calc(${pct(cal+tol)} - ${pct(cal-tol)})`}),
+    el("div",{class:"cal",style:`left:${pct(cal)}`}),
+    el("div",{class:"live",style:`left:${pct(live)}`}));
+  const s = el("div",{class:"scale"}, el("span",{},lo+" °C"), el("span",{},"tolerance band · | calibrated · ● live"), el("span",{},hi+" °C"));
+  return [b, s];
+}
+
+function card(it){
+  const r = it.record, tol = state.tolerance_c;
+  const c = el("button",{class:"card "+it.status,type:"button",onclick:()=>openDetail(it),"aria-label":"Details for "+it.calibration});
+  c.append(el("div",{class:"row"}, el("h2",{},it.calibration), el("span",{class:"sub"}, it.camera+" · "+it.temp_channel)));
+  if (it.status === "in_band" || it.status === "out_band"){
+    c.append(el("div",{class:"big"}, sgn(it.delta_c), el("small",{}," °C")));
+    c.append(el("div",{class:"sub",style:"font-size:15px"}, `Calibrated at ${f1(r.temp_c)} °C · live ${f1(it.live_c)} °C`));
+    c.append(...bar(r.temp_c, it.live_c, tol));
+    c.append(el("div",{class:"grow"}));
+    if (it.status === "in_band") c.append(el("span",{class:"pill in"},"In band · conditions match"));
+    else c.append(el("span",{class:"pill out"}, `Out of band · ${it.delta_c > 0 ? "cool" : "heat"} ${Math.abs(it.delta_c).toFixed(1)} °C`));
+  } else if (it.status === "no_live"){
+    c.append(el("div",{class:"big"}, f1(r.temp_c), el("small",{}," °C")));
+    c.append(el("div",{class:"sub",style:"font-size:15px"},"Calibrated temperature · live reading unavailable"));
+    c.append(el("div",{class:"grow"}));
+    c.append(el("span",{class:"pill wait"},"No live data from ACQ"));
+  } else if (it.status === "pending"){
+    c.append(el("div",{class:"big dim"},"Pending"));
+    c.append(el("div",{class:"sub",style:"font-size:15px"}, it.pending.event_time ? "Ran "+fmtT(it.pending.event_time) : ""));
+    c.append(el("div",{class:"grow"}));
+    c.append(el("span",{class:"pill wait"}, it.pending.reason));
+  } else {
+    c.append(el("div",{class:"big dim"}, it.status === "never_run" ? "No run found" : "Unknown"));
+    c.append(el("div",{class:"grow"}));
+  }
+  if (r) c.append(el("div",{class:"sub"},"Last run "+fmtT(r.event_time)));
+  if (it.newer_run_pending) c.append(el("div",{class:"note"},"A newer run is waiting for its temperature: "+it.pending.reason));
+  return c;
+}
+
+function render(){
+  $("tol").textContent = "± " + state.tolerance_c + " °C";
+  const chips = $("chips"); chips.replaceChildren();
+  const src = [["events","Calibration log"],["temperature_pc","Temp PC"],["acq","ACQ "+state.acq_host]];
+  for (const [k,label] of src){
+    const err = state.errors[k], mock = state.sources[k] === "mock";
+    chips.append(el("span",{class:"chip "+(err?"err":mock?"mock":""),title:err||(mock?"simulated source":"ok"),style:"margin-left:8px"}, el("span",{class:"dot"}), label + (mock?" (sim)":"")));
+  }
+  const ban = $("banners"); ban.replaceChildren();
+  for (const [k,msg] of Object.entries(state.errors)) ban.append(el("div",{class:"banner"}, k+": "+msg));
+  if (state.store.corrupt_lines) ban.append(el("div",{class:"banner"}, `Store has ${state.store.corrupt_lines} unreadable line(s); they were skipped. See app.log.`));
+  const g = $("grid"); g.replaceChildren(...state.items.map(card));
+  $("storeinfo").textContent = `${state.store.records} records in ${state.store.path} · stored values do not depend on source logs`;
+  $("times").textContent = `Last scan ${fmtT(state.last_scan)} · live ${fmtT(state.live_updated)}`;
+}
+
+async function openDetail(it){
+  const body = $("dlgbody"); body.replaceChildren();
+  body.append(el("div",{class:"row"}, el("h2",{style:"margin:0;font-weight:400"}, it.calibration+" · "+it.camera), el("button",{class:"x",onclick:()=>$("dlg").close()},"Close")));
+  const r = it.record;
+  if (r){
+    const dl = el("dl",{});
+    const add = (k,v) => dl.append(el("dt",{},k), el("dd",{},v));
+    add("Event time", fmtT(r.event_time));
+    add("Temperature", f1(r.temp_c)+" °C ("+r.channel+")");
+    add("Matched sample", fmtT(r.sample_time)+" ("+(r.sample_offset_s>=0?"+":"")+r.sample_offset_s+" s)");
+    add("Event source", r.event_source);
+    add("Temperature source", r.temp_source);
+    add("All channels at event", Object.entries(r.all_channels_c).map(([k,v])=>k+" "+f1(v)).join(" · ") || "-");
+    add("Written", fmtT(r.written_at));
+    body.append(dl);
+  }
+  try{
+    const h = await (await fetch("/api/history?calibration="+encodeURIComponent(it.calibration))).json();
+    if (Array.isArray(h) && h.length){
+      const tb = el("tbody",{});
+      for (const x of h) tb.append(el("tr",{}, el("td",{},fmtT(x.event_time)), el("td",{},f1(x.temp_c)+" °C"), el("td",{},(x.sample_offset_s>=0?"+":"")+x.sample_offset_s+" s")));
+      body.append(el("h3",{style:"margin:8px 0 0;font-weight:400"},"History"), el("table",{}, el("thead",{}, el("tr",{}, el("th",{},"Run"), el("th",{},"Temp"), el("th",{},"Sample offset"))), tb));
+    }
+  }catch(e){ body.append(el("div",{class:"note"},"History unavailable")); }
+  $("dlg").showModal();
+}
+
+async function refresh(){
+  try{
+    const r = await fetch("/api/state",{cache:"no-store"});
+    state = await r.json(); render();
+  }catch(e){
+    $("banners").replaceChildren(el("div",{class:"banner"},"Cannot reach the local service. Is run.py running?"));
+  }
+}
+$("scan").addEventListener("click", async () => {
+  const b = $("scan"); b.disabled = true; b.textContent = "Scanning…";
+  try{ await fetch("/api/scan",{method:"POST"}); } finally { b.disabled = false; b.textContent = "Scan now"; refresh(); }
+});
+refresh(); setInterval(refresh, 5000);
+</script>
+</body>
+</html>
