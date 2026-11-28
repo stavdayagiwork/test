@@ -165,8 +165,10 @@ class App:
                                   activebackground="#0a8f7f", activeforeground=INK, relief="flat",
                                   padx=20, pady=8, cursor="hand2", command=self.scan_now)
         self.scan_btn.pack(side="right")
-        self.chips = tk.Frame(head, bg=BG)
-        self.chips.pack(side="right", padx=12)
+        chip_row = tk.Frame(self.root, bg=BG, padx=28)
+        chip_row.pack(fill="x", pady=(0, 10))
+        self.chips = tk.Frame(chip_row, bg=BG)
+        self.chips.pack(side="left")
 
         self.banners = tk.Frame(self.root, bg=BG, padx=32)
         self.banners.pack(fill="x")

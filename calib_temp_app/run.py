@@ -98,6 +98,10 @@ def main() -> int:
 
     root = tk.Tk()
     root.geometry("1500x940")
+    try:
+        root.state("zoomed")  # maximized on Windows
+    except tk.TclError:
+        pass
     App(root, cfg, store, scanner, live, scan_lock)
 
     def on_close():
