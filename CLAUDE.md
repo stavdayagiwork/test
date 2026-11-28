@@ -16,6 +16,7 @@ Desktop app for the machines: for each calibration, find when it last ran and th
 - Calibration families (relative to the `<lens>` folder). They are built in via `BUILTIN_FAMILIES` in `app/sources/falcon.py` and merged with the config:
   - MicronToRow: `MicronToRow\Local_Um2RowPair.csv`
   - Line Deformation: `CameraMatching\CameraMatching_Master.csv`
+  - Intensity Matching: `GainOffset_Master.bin` (directly in the lens folder)
   More families will be added over time: add each one to `BUILTIN_FAMILIES`.
 
 ## Current state (branch ccr-f7cb4079-gfdb79)
@@ -32,6 +33,12 @@ Desktop app for the machines: for each calibration, find when it last ran and th
   - `run.py`: entry point. `--config`, `--selftest OUTDIR`. Windows named mutex keeps it to a single instance.
 - Tests: `python -m unittest discover -s calib_temp_app/tests` (25 tests).
 - EXE: `build.bat` locally, or the GitHub Actions workflow `.github/workflows/build-calib-exe.yml`. The workflow builds, self-tests and commits `CalibTemp/CalibTemp.exe` and `ci-screens/` to the branch.
+
+## UI features
+- Hide lens: a per-row Hide button, persisted in `data\ui_prefs.json`. The hide is tied to the lens's last calibration time, so the lens reappears automatically after a recalibration. The family header has a "Show hidden (N)" toggle.
+
+## Confirmed on the real machine
+- The live temperature parse works (the owner's screenshot shows Live: Slave 60 C, Master 69 C).
 
 ## Open questions (not yet answered by the owner)
 1. Is `Local_Um2RowPair.csv` written only when a calibration runs? Anything else that touches the file breaks the mtime assumption.

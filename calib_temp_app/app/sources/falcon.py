@@ -69,6 +69,7 @@ def _open_text(path: str):
 BUILTIN_FAMILIES = [
     {"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"},
     {"name": "Line Deformation", "relative": "CameraMatching\\CameraMatching_Master.csv"},
+    {"name": "Intensity Matching", "relative": "GainOffset_Master.bin"},
 ]
 
 

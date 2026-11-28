@@ -13,6 +13,7 @@ from app.state on a timer.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import tkinter as tk
 from collections import OrderedDict
@@ -20,6 +21,7 @@ from datetime import datetime
 from tkinter import font as tkfont
 from tkinter import ttk
 
+from .prefs import Prefs
 from .scanner import LivePoller, Scanner
 from .state import build_state, history
 from .store import RecordStore
@@ -192,21 +194,20 @@ class FamilyTile(tk.Frame):
         bind_tree(self, "<Enter>", lambda e: app.select(self.key))
         bind_tree(self, "<Button-1>", lambda e: app.select(self.key))
 
-    def update_from(self, items, selected):
-        kind, camera = items[0]["kind"], items[0]["camera"]
+    def update_from(self, kind, camera, items, n_hidden, selected):
         n = len(items)
         same = sum(1 for i in items if i["status"] == "in_band")
         out = sum(1 for i in items if i["status"] == "out_band")
         other = n - same - out
         set_text(self.name, kind)
-        set_text(self.count, f"{n} lens{'es' if n != 1 else ''}")
-        parts = [f"{same}/{n} at calibration conditions"]
+        set_text(self.count, f"{n} lens{'es' if n != 1 else ''}" + (f"  (+{n_hidden} hidden)" if n_hidden else ""))
+        parts = [f"{same}/{n} at calibration conditions"] if n else ["all lenses hidden"]
         if out:
             parts.append(f"{out} not")
         if other:
             parts.append(f"{other} pending / no data")
         set_text(self.summary, camera + "\n" + " · ".join(parts))
-        dot = GREEN if same == n else "#2c6791" if out else MUTED
+        dot = MUTED if n == 0 else GREEN if same == n else "#2c6791" if out else MUTED
         set_text(self.dot, "●", fg=dot)
         bg = PANEL_HI if selected else PANEL
         border = HL if selected else LINE
@@ -270,9 +271,16 @@ class LensRow(tk.Frame):
         self.note = tk.Label(self, text="", font=F["small_b"], fg=WARN_FG, bg=PANEL, justify="left", anchor="w")
         self.note.grid(row=2, column=0, columnspan=4, sticky="w")
         bind_tree(self, "<Button-1>", lambda e: app.open_detail_key(self.key))
+        # Created after bind_tree so clicking it does not also open the detail view.
+        self.hide_btn = tk.Button(right, text="Hide", font=F["small_b"], fg=MUTED, bg=PANEL,
+                                  activebackground=LINE, activeforeground=INK, relief="flat",
+                                  padx=10, pady=2, cursor="hand2", bd=0,
+                                  command=lambda: app.toggle_hidden(self.key))
+        self.hide_btn.pack(anchor="e", pady=(6, 0))
 
-    def update_from(self, it, tol):
-        set_text(self.lens, it["lens"] or it["label"])
+    def update_from(self, it, tol, hidden=False):
+        set_text(self.hide_btn, "Unhide" if hidden else "Hide")
+        set_text(self.lens, it["lens"] or it["label"], fg=MUTED if hidden else INK)
         head = next((c for c in it["channels"] if c["channel"] == it["headline"]), None)
         if head:
             set_text(self.delta, sgn(head["delta_c"]) + "°", fg=INK)
@@ -327,6 +335,8 @@ class App:
         self._rows_for = None
         self._banner_msgs = None
         self._chip_sig = None
+        self.show_hidden = False
+        self.prefs = Prefs(os.path.join(os.path.dirname(cfg["store_path"]), "ui_prefs.json"))
         fam = pick_family(root)
         self.F = {
             "brand": (fam, 15, "bold"), "title": (fam, 26), "lens": (fam, 24), "big": (fam, 34),
@@ -380,6 +390,10 @@ class App:
         self.fam_title.pack(side="left")
         self.fam_summary = tk.Label(mhead, text="", font=F["bold"], bg=BG, fg=MUTED)
         self.fam_summary.pack(side="left", padx=(16, 0))
+        self.show_hidden_btn = tk.Button(mhead, text="", font=F["small_b"], fg=INK, bg=LINE,
+                                         activebackground="#2c6791", activeforeground=INK, relief="flat",
+                                         padx=12, pady=4, cursor="hand2", command=self.toggle_show_hidden)
+        self.show_hidden_btn.pack(side="right")
 
         wrap = tk.Frame(main, bg=BG)
         wrap.pack(fill="both", expand=True)
@@ -439,6 +453,26 @@ class App:
             g.setdefault(category_of(it), []).append(it)
         return g
 
+    def is_hidden(self, it):
+        return self.prefs.is_hidden(it["key"], it["last_event"])
+
+    def toggle_hidden(self, key):
+        it = next((i for i in self.state["items"] if i["key"] == key), None)
+        if it is None:
+            return
+        try:
+            if self.is_hidden(it):
+                self.prefs.unhide(key)
+            else:
+                self.prefs.hide(key, it["last_event"])
+        except OSError as e:
+            log.warning("could not save hidden lenses: %s", e)
+        self._render()
+
+    def toggle_show_hidden(self):
+        self.show_hidden = not self.show_hidden
+        self._render()
+
     # render (in place) -------------------------------------------------
     def _render(self):
         st, F = self.state, self.F
@@ -455,30 +489,43 @@ class App:
                 t.pack(fill="x", pady=(0, 10))
         if self.selected not in groups:
             self.selected = next(iter(groups), None)
-        for k, items in groups.items():
-            self.tiles[k].update_from(items, k == self.selected)
+        hidden = {it["key"] for it in st["items"] if self.is_hidden(it)}
+        for k, all_items in groups.items():
+            vis = [i for i in all_items if i["key"] not in hidden]
+            self.tiles[k].update_from(all_items[0]["kind"], all_items[0]["camera"], vis,
+                                      len(all_items) - len(vis), k == self.selected)
 
-        items = groups.get(self.selected, [])
-        keys = [i["key"] for i in items]
-        if (self.selected, keys) != self._rows_for:
-            self._rows_for = (self.selected, keys)
+        all_items = groups.get(self.selected, [])
+        vis = [i for i in all_items if i["key"] not in hidden]
+        n_hid = len(all_items) - len(vis)
+        shown = all_items if self.show_hidden else vis
+        sig = [(i["key"], i["key"] in hidden) for i in shown]
+        if (self.selected, sig) != self._rows_for:
+            self._rows_for = (self.selected, sig)
             for r in self.rows.values():
                 r.destroy()
-            self.rows = OrderedDict((i["key"], LensRow(self.list, self, i, F)) for i in items)
+            self.rows = OrderedDict((i["key"], LensRow(self.list, self, i, F)) for i in shown)
             for r in self.rows.values():
                 r.pack(fill="x", pady=(0, 10))
             self.canvas.yview_moveto(0)
         tol = st["tolerance_c"]
-        for it in items:
-            self.rows[it["key"]].update_from(it, tol)
+        for it in shown:
+            self.rows[it["key"]].update_from(it, tol, hidden=it["key"] in hidden)
 
-        if items:
-            same = sum(1 for i in items if i["status"] == "in_band")
-            set_text(self.fam_title, f"{items[0]['kind']}  ·  {items[0]['camera']}")
-            if same == len(items):
-                set_text(self.fam_summary, f"All {len(items)} lenses: {SAME}", fg=HL)
+        if self.show_hidden:
+            set_text(self.show_hidden_btn, f"Hide hidden ({n_hid})", state="normal")
+        else:
+            set_text(self.show_hidden_btn, f"Show hidden ({n_hid})", state="normal" if n_hid else "disabled")
+
+        if all_items:
+            set_text(self.fam_title, f"{all_items[0]['kind']}  ·  {all_items[0]['camera']}")
+            same = sum(1 for i in vis if i["status"] == "in_band")
+            if not vis:
+                set_text(self.fam_summary, "All lenses in this family are hidden", fg=MUTED)
+            elif same == len(vis):
+                set_text(self.fam_summary, f"All {len(vis)} lenses: {SAME}", fg=HL)
             else:
-                set_text(self.fam_summary, f"{same} of {len(items)} lenses at calibration conditions", fg=MUTED)
+                set_text(self.fam_summary, f"{same} of {len(vis)} lenses at calibration conditions", fg=MUTED)
         else:
             set_text(self.fam_title, "No calibrations found")
             set_text(self.fam_summary, "", fg=MUTED)

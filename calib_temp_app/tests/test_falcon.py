@@ -174,9 +174,22 @@ class DiscoveryTests(unittest.TestCase):
     def test_builtin_families_merge_with_old_config(self):
         from app.sources.falcon import merged_families
         old_cfg = {"files": [{"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"}]}
-        self.assertEqual([f["name"] for f in merged_families(old_cfg)], ["MicronToRow", "Line Deformation"])
+        self.assertEqual([f["name"] for f in merged_families(old_cfg)],
+                         ["MicronToRow", "Line Deformation", "Intensity Matching"])
         only = {"use_builtin_families": False, "files": [{"name": "X", "relative": "a\\b.csv"}]}
         self.assertEqual([f["name"] for f in merged_families(only)], ["X"])
+
+    def test_file_directly_in_lens_folder(self):
+        root = tempfile.mkdtemp()
+        lens_dir = os.path.join(root, "Hawk_109143", "Cameras", "CTS_GEN_9", "Calibration", "x4.9")
+        os.makedirs(lens_dir)
+        open(os.path.join(lens_dir, "GainOffset_Master.bin"), "wb").close()
+        src = CalibFileEventSource({"root": root, "camera": "CTS_GEN_9"}, ["Master", "Slave"])
+        defs = [d for d in src.discover() if d.kind == "Intensity Matching"]
+        self.assertEqual(len(defs), 1)
+        d = defs[0]
+        self.assertEqual((d.machine, d.camera, d.lens), ("Hawk_109143", "CTS_GEN_9", "x4.9"))
+        self.assertTrue(d.path.endswith("GainOffset_Master.bin"))
 
     def test_missing_root_is_source_error(self):
         src = CalibFileEventSource({"root": "/nonexistent/x"}, ["Master"])
