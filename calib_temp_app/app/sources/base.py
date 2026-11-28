@@ -1,12 +1,11 @@
-"""Adapter interfaces. Real implementations plug in here once the log formats,
-the temperature PC address/protocol and the ACQ API are known."""
+"""Adapter interfaces between the scanner/UI and the machine."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from ..models import CalibrationEvent, TemperatureSample
+from ..models import CalibrationDef, CalibrationEvent, TemperatureSample
 
 
 class SourceError(Exception):
@@ -14,19 +13,23 @@ class SourceError(Exception):
 
 
 class EventSource(ABC):
-    """Answers: when did calibration X last run?"""
+    """Knows which calibrations exist and when each last ran."""
 
-    name = "events"
+    name = "calibrations"
 
     @abstractmethod
-    def last_event(self, calibration: str) -> Optional[CalibrationEvent]:
-        """Most recent occurrence, or None if never seen. Raise SourceError on I/O failure."""
+    def discover(self) -> List[CalibrationDef]:
+        """Calibrations currently present. Raise SourceError on I/O failure."""
+
+    @abstractmethod
+    def last_event(self, cal: CalibrationDef) -> Optional[CalibrationEvent]:
+        """Most recent run, or None if never seen. Raise SourceError on I/O failure."""
 
 
 class TemperatureHistorySource(ABC):
-    """The dedicated temperature PC: historic samples per channel."""
+    """Historic temperature samples per channel."""
 
-    name = "temperature-pc"
+    name = "temperature"
 
     @abstractmethod
     def samples(self, start: datetime, end: datetime) -> List[TemperatureSample]:
@@ -34,10 +37,10 @@ class TemperatureHistorySource(ABC):
 
 
 class LiveCameraSource(ABC):
-    """ACQ at 10.0.10.1: current camera temperatures."""
+    """Most recent camera temperature per channel."""
 
-    name = "acq"
+    name = "live"
 
     @abstractmethod
-    def current(self) -> Dict[str, float]:
-        """{camera_channel: temp_c}. Raise SourceError on failure."""
+    def current(self) -> Dict[str, TemperatureSample]:
+        """{channel: latest sample}. Raise SourceError on failure."""

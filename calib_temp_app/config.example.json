@@ -1,26 +1,30 @@
 {
-  "machine_id": "MACHINE-ID",
   "store_path": "data/calibration_temps.jsonl",
   "scan_interval_s": 60,
-  "live_interval_s": 5,
-  "tolerance_c": 0.5,
-  "match_window_s": 30,
+  "live_interval_s": 10,
+  "live_stale_s": 600,
+  "tolerance_c": 1.0,
+  "match_window_s": 300,
   "give_up_after_h": 24,
+  "channels": ["Master", "Slave"],
   "http_host": "127.0.0.1",
   "http_port": 8765,
 
-  "calibrations": [
-    {"name": "Calibration A", "camera": "CAM 2", "temp_channel": "CH2"},
-    {"name": "Calibration B", "camera": "CAM 1", "temp_channel": "CH1"},
-    {"name": "Calibration C", "camera": "CAM 3", "temp_channel": "CH3"},
-    {"name": "Calibration D", "camera": "CAM 4", "temp_channel": "CH4"},
-    {"name": "Calibration E", "camera": "CAM 1", "temp_channel": "CH1"},
-    {"name": "Calibration F", "camera": "CAM 2", "temp_channel": "CH2"}
-  ],
-
   "sources": {
-    "events":         {"type": "mock", "log_dir": "TBD", "pattern": "TBD"},
-    "temperature_pc": {"type": "mock", "host": "TBD", "mock_lag_s": 90},
-    "acq":            {"type": "mock", "host": "10.0.10.1"}
+    "calibrations": {
+      "type": "falcon",
+      "root": "C:\\Falcon\\Data\\Machine",
+      "machine": "*",
+      "camera": "CTS_GEN_9",
+      "files": [
+        {"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"}
+      ]
+    },
+    "temperature": {
+      "type": "cts_log",
+      "dir": "\\\\10.0.10.1\\c$\\Bis\\errorlog",
+      "file_pattern": "CtsGrabServer_%Y_%m_%d.net",
+      "tail_bytes": 2000000
+    }
   }
 }

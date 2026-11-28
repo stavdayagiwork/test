@@ -1,0 +1,10 @@
+{
+  "store_path": "data_mock/calibration_temps.jsonl",
+  "tolerance_c": 1.0,
+  "match_window_s": 300,
+  "channels": ["Master", "Slave"],
+  "sources": {
+    "calibrations": {"type": "mock"},
+    "temperature": {"type": "mock", "mock_lag_s": 90}
+  }
+}

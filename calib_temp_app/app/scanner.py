@@ -1,21 +1,21 @@
 """Background workers.
 
-Scanner: for every configured calibration, find its last run; if that run is
-not stored yet, look up the temperature PC sample nearest to the event time
-(within +/- match_window_s) and persist it. If the temperature PC has no
-sample yet (it may log with a delay), the item stays pending and is retried on
-the next scan, until give_up_after_h.
+Scanner: discover calibrations, read each one's last run, and for every
+channel not yet stored for that run, take the temperature sample nearest to
+the run time (within +/- match_window_s) and persist it. If the log has no
+sample yet the item stays pending and is retried on the next scan, until
+give_up_after_h.
 
-LivePoller: reads current camera temperatures from the ACQ.
+LivePoller: latest camera temperature per channel.
 """
 from __future__ import annotations
 
 import logging
 import threading
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
-from .models import CalibrationRecord, PendingItem, TemperatureSample, record_key
+from .models import CalibrationDef, CalibrationRecord, PendingItem, TemperatureSample, record_key
 from .sources import EventSource, LiveCameraSource, SourceError, TemperatureHistorySource
 from .store import RecordStore
 
@@ -45,7 +45,8 @@ class Scanner:
         self.store = store
         self.events = events
         self.temps = temps
-        self.pending: Dict[str, PendingItem] = {}
+        self.defs: List[CalibrationDef] = []
+        self.pending: Dict[Tuple[str, str], PendingItem] = {}
         self.last_events: Dict[str, Optional[str]] = {}
         self.source_errors: Dict[str, str] = {}
         self.last_scan: Optional[str] = None
@@ -57,59 +58,62 @@ class Scanner:
         window = float(self.cfg["match_window_s"])
         give_up = timedelta(hours=float(self.cfg["give_up_after_h"]))
         errors: Dict[str, str] = {}
-        pending: Dict[str, PendingItem] = {}
+        pending: Dict[Tuple[str, str], PendingItem] = {}
         last_events: Dict[str, Optional[str]] = {}
 
-        for cal in self.cfg["calibrations"]:
-            name, ch = cal["name"], cal["temp_channel"]
+        try:
+            defs = self.events.discover()
+        except SourceError as e:
+            errors[self.events.name] = str(e)
+            defs = self.defs            # keep showing what we knew
+
+        for cal in defs:
             try:
-                ev = self.events.last_event(name)
+                ev = self.events.last_event(cal)
             except SourceError as e:
                 errors[self.events.name] = str(e)
-                pending[name] = PendingItem(name, ch, None, "event source offline")
                 continue
             if ev is None:
-                last_events[name] = None
+                last_events[cal.key] = None
                 continue
             ev_iso = _iso(ev.time)
-            last_events[name] = ev_iso
-            if self.store.has(record_key(name, ev_iso, ch)):
+            last_events[cal.key] = ev_iso
+            missing = [ch for ch in cal.channels if not self.store.has(record_key(cal.key, ev_iso, ch))]
+            if not missing:
                 continue
             try:
                 samples = self.temps.samples(ev.time - timedelta(seconds=window),
                                              ev.time + timedelta(seconds=window))
             except SourceError as e:
                 errors[self.temps.name] = str(e)
-                pending[name] = PendingItem(name, ch, ev_iso, "temperature PC offline")
-                continue
-            hit = nearest(samples, ch, ev.time, window)
-            if hit is None:
-                age = datetime.now().astimezone() - ev.time
-                reason = (f"no temperature sample within ±{window:.0f} s (gave up)"
-                          if age > give_up else "waiting for temperature PC data")
-                pending[name] = PendingItem(name, ch, ev_iso, reason)
+                for ch in missing:
+                    pending[(cal.key, ch)] = PendingItem(cal.key, ch, ev_iso, "temperature log offline")
                 continue
             snapshot = {}
             for other in sorted({s.channel for s in samples}):
                 o = nearest(samples, other, ev.time, window)
                 if o is not None:
                     snapshot[other] = o.value_c
-            rec = CalibrationRecord(
-                calibration=name,
-                channel=ch,
-                event_time=ev_iso,
-                temp_c=hit.value_c,
-                sample_time=_iso(hit.time),
-                sample_offset_s=round((hit.time - ev.time).total_seconds(), 1),
-                event_source=ev.source,
-                temp_source=self.temps.name,
-                all_channels_c=snapshot,
-            )
-            if self.store.add(rec):
-                written += 1
-                log.info("stored %s %s @ %s = %.2f C", name, ch, ev_iso, hit.value_c)
+            for ch in missing:
+                hit = nearest(samples, ch, ev.time, window)
+                if hit is None:
+                    age = datetime.now().astimezone() - ev.time
+                    reason = (f"no {ch} temperature within ±{window:.0f} s (gave up)"
+                              if age > give_up else "waiting for temperature log")
+                    pending[(cal.key, ch)] = PendingItem(cal.key, ch, ev_iso, reason)
+                    continue
+                rec = CalibrationRecord(
+                    calibration=cal.key, channel=ch, event_time=ev_iso, temp_c=hit.value_c,
+                    sample_time=_iso(hit.time),
+                    sample_offset_s=round((hit.time - ev.time).total_seconds(), 1),
+                    event_source=ev.source, temp_source=self.temps.name, all_channels_c=snapshot,
+                )
+                if self.store.add(rec):
+                    written += 1
+                    log.info("stored %s %s @ %s = %.1f C", cal.key, ch, ev_iso, hit.value_c)
 
         with self._lock:
+            self.defs = defs
             self.pending = pending
             self.last_events = last_events
             self.source_errors = errors
@@ -119,6 +123,7 @@ class Scanner:
     def snapshot(self) -> dict:
         with self._lock:
             return {
+                "defs": list(self.defs),
                 "pending": dict(self.pending),
                 "last_events": dict(self.last_events),
                 "errors": dict(self.source_errors),
@@ -129,7 +134,7 @@ class Scanner:
 class LivePoller:
     def __init__(self, live: LiveCameraSource):
         self.live = live
-        self.values: Dict[str, float] = {}
+        self.values: Dict[str, TemperatureSample] = {}
         self.updated: Optional[str] = None
         self.error: Optional[str] = None
         self._lock = threading.Lock()
@@ -142,7 +147,7 @@ class LivePoller:
                 self.updated = _iso(datetime.now().astimezone())
         except SourceError as e:
             with self._lock:
-                self.error = str(e)   # keep last values but mark stale via 'updated'
+                self.error = str(e)   # keep last values; staleness shown by sample age
 
     def snapshot(self) -> dict:
         with self._lock:

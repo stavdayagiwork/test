@@ -61,6 +61,13 @@
   td{padding:8px 10px;border-bottom:1px solid var(--line)}
   .x{background:none;border:1px solid var(--line);color:#fff;border-radius:9999px;height:40px;padding:0 18px}
   .banner{border:1px solid #8a5a00;padding:12px 16px;font-size:14px}
+  .chan{display:grid;grid-template-columns:70px 1fr;gap:6px 14px;align-items:center}
+  .chan .name{font-size:13px;font-weight:600;color:var(--muted)}
+  .chan .vals{font-size:15px}
+  .chan .vals b{font-weight:600}
+  .lens{font-size:40px;font-weight:300;line-height:1}
+  .tag{font-size:12px;font-weight:600;color:var(--hl);margin-left:8px}
+  .warn{color:#f0b040}
 </style>
 </head>
 <body>
@@ -68,6 +75,7 @@
   <header>
     <span class="brand">CAMTEK</span>
     <h1><b>Return</b> to Calibration</h1>
+    <span class="sub" id="machine"></span>
     <span class="grow"></span>
     <span class="sub">Tolerance</span><span class="chip" id="tol">±0.5 °C</span>
     <span id="chips"></span>
@@ -98,92 +106,119 @@ function el(tag, attrs, ...kids){
   for (const k of kids) if (k !== null && k !== undefined) e.append(k.nodeType ? k : String(k));
   return e;
 }
-const f1 = (v) => (v === null || v === undefined) ? "-" : Number(v).toFixed(1);
-const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(1);
+const fT = (v) => (v === null || v === undefined) ? "-" : (Number.isInteger(v) ? String(v) : Number(v).toFixed(1));
+const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±") + fT(Math.abs(v));
 const fmtT = (iso) => iso ? new Date(iso).toLocaleString(undefined,{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "-";
+const age = (s) => s === null || s === undefined ? "-" : s < 0 ? `${-s} s in the future (clock skew?)` : s < 120 ? `${s} s ago` : s < 7200 ? `${Math.round(s/60)} min ago` : `${Math.round(s/3600)} h ago`;
 
 let state = null;
 
 function bar(cal, live, tol){
-  const lo = Math.floor(Math.min(cal - tol, live) - 1), hi = Math.ceil(Math.max(cal + tol, live) + 1);
+  const lo = Math.floor(Math.min(cal - tol, live) - 2), hi = Math.ceil(Math.max(cal + tol, live) + 2);
   const pct = (v) => ((v - lo) / (hi - lo) * 100).toFixed(2) + "%";
-  const b = el("div",{class:"bar","aria-hidden":"true"},
-    el("div",{class:"track"}),
-    el("div",{class:"band",style:`left:${pct(cal-tol)};width:calc(${pct(cal+tol)} - ${pct(cal-tol)})`}),
-    el("div",{class:"cal",style:`left:${pct(cal)}`}),
-    el("div",{class:"live",style:`left:${pct(live)}`}));
-  const s = el("div",{class:"scale"}, el("span",{},lo+" °C"), el("span",{},"tolerance band · | calibrated · ● live"), el("span",{},hi+" °C"));
-  return [b, s];
+  return el("div",{class:"bar","aria-hidden":"true",style:"height:28px;margin:0"},
+    el("div",{class:"track",style:"top:12px"}),
+    el("div",{class:"band",style:`top:4px;left:${pct(cal-tol)};width:calc(${pct(cal+tol)} - ${pct(cal-tol)})`}),
+    el("div",{class:"cal",style:`top:0;left:${pct(cal)}`}),
+    el("div",{class:"live",style:`top:3px;width:20px;height:20px;margin-left:-10px;left:${pct(live)}`}));
+}
+
+function chanRow(c, tol){
+  const r = c.record;
+  const vals = el("div",{class:"vals"});
+  if (r && c.live_c !== null){
+    vals.append("Calibrated ", el("b",{},fT(r.temp_c)+" °C"), " · live ", el("b",{},fT(c.live_c)+" °C"), " · Δ ", el("b",{},sgn(c.delta_c)));
+  } else if (r){
+    vals.append("Calibrated ", el("b",{},fT(r.temp_c)+" °C"), " · live unavailable");
+  } else if (c.pending){
+    vals.append(el("span",{class:"sub"}, c.pending.reason));
+  } else {
+    vals.append(el("span",{class:"sub"},"no record"));
+  }
+  const row = el("div",{class:"chan"}, el("span",{class:"name"},c.channel), vals);
+  if (r && c.live_c !== null) row.append(el("span"), bar(r.temp_c, c.live_c, tol));
+  if (c.status === "stale_live") row.append(el("span"), el("span",{class:"note warn"},"live reading "+age(c.live_age_s)));
+  if (c.newer_run_pending) row.append(el("span"), el("span",{class:"note"},"newer run waiting: "+c.pending.reason));
+  return row;
 }
 
 function card(it){
-  const r = it.record, tol = state.tolerance_c;
-  const c = el("button",{class:"card "+it.status,type:"button",onclick:()=>openDetail(it),"aria-label":"Details for "+it.calibration});
-  c.append(el("div",{class:"row"}, el("h2",{},it.calibration), el("span",{class:"sub"}, it.camera+" · "+it.temp_channel)));
-  if (it.status === "in_band" || it.status === "out_band"){
-    c.append(el("div",{class:"big"}, sgn(it.delta_c), el("small",{}," °C")));
-    c.append(el("div",{class:"sub",style:"font-size:15px"}, `Calibrated at ${f1(r.temp_c)} °C · live ${f1(it.live_c)} °C`));
-    c.append(...bar(r.temp_c, it.live_c, tol));
-    c.append(el("div",{class:"grow"}));
-    if (it.status === "in_band") c.append(el("span",{class:"pill in"},"In band · conditions match"));
-    else c.append(el("span",{class:"pill out"}, `Out of band · ${it.delta_c > 0 ? "cool" : "heat"} ${Math.abs(it.delta_c).toFixed(1)} °C`));
-  } else if (it.status === "no_live"){
-    c.append(el("div",{class:"big"}, f1(r.temp_c), el("small",{}," °C")));
-    c.append(el("div",{class:"sub",style:"font-size:15px"},"Calibrated temperature · live reading unavailable"));
-    c.append(el("div",{class:"grow"}));
-    c.append(el("span",{class:"pill wait"},"No live data from ACQ"));
+  const tol = state.tolerance_c;
+  const c = el("button",{class:"card "+it.status,type:"button",onclick:()=>openDetail(it),"aria-label":"Details for "+it.label});
+  c.append(el("div",{class:"row"},
+    el("span",{class:"lens"}, it.lens || it.label),
+    el("span",{class:"sub",style:"text-align:right"}, it.kind, el("br"), it.camera)));
+  const head = it.channels.find(x => x.channel === it.headline);
+  if (head){
+    c.append(el("div",{class:"big"}, sgn(head.delta_c), el("small",{}," °C"), el("span",{class:"tag"}, head.channel)));
   } else if (it.status === "pending"){
     c.append(el("div",{class:"big dim"},"Pending"));
-    c.append(el("div",{class:"sub",style:"font-size:15px"}, it.pending.event_time ? "Ran "+fmtT(it.pending.event_time) : ""));
-    c.append(el("div",{class:"grow"}));
-    c.append(el("span",{class:"pill wait"}, it.pending.reason));
+  } else if (it.status === "never_run"){
+    c.append(el("div",{class:"big dim"},"No record"));
   } else {
-    c.append(el("div",{class:"big dim"}, it.status === "never_run" ? "No run found" : "Unknown"));
-    c.append(el("div",{class:"grow"}));
+    c.append(el("div",{class:"big dim"},"No live data"));
   }
-  if (r) c.append(el("div",{class:"sub"},"Last run "+fmtT(r.event_time)));
-  if (it.newer_run_pending) c.append(el("div",{class:"note"},"A newer run is waiting for its temperature: "+it.pending.reason));
+  for (const ch of it.channels) c.append(chanRow(ch, tol));
+  c.append(el("div",{class:"grow"}));
+  const pill = {
+    in_band: ["in","In band · conditions match"],
+    out_band: ["out", head ? `Out of band · ${head.delta_c > 0 ? "cool" : "heat"} ${fT(Math.abs(head.delta_c))} °C` : "Out of band"],
+    pending: ["wait","Waiting for temperature log"],
+    stale_live: ["wait","Live reading is stale"],
+    no_live: ["wait","No live data"],
+    never_run: ["wait","Calibration file not found"],
+  }[it.status];
+  c.append(el("span",{class:"pill "+pill[0]}, pill[1]));
+  c.append(el("div",{class:"sub"},"Last run "+fmtT(it.last_event)));
   return c;
 }
 
 function render(){
   $("tol").textContent = "± " + state.tolerance_c + " °C";
+  $("machine").textContent = state.machines.join(", ");
   const chips = $("chips"); chips.replaceChildren();
-  const src = [["events","Calibration log"],["temperature_pc","Temp PC"],["acq","ACQ "+state.acq_host]];
-  for (const [k,label] of src){
-    const err = state.errors[k], mock = state.sources[k] === "mock";
+  const liveAges = Object.values(state.live).map(v => v.age_s);
+  const liveAge = liveAges.length ? Math.max(...liveAges) : null;
+  const src = [["calibrations","Calibration files", state.sources.calibrations],
+               ["temperature","ACQ log", state.sources.temperature]];
+  for (const [k,label,type] of src){
+    const err = state.errors[k === "temperature" ? "ACQ log" : k] || (k === "temperature" ? state.errors.live : null);
+    const mock = type === "mock";
     chips.append(el("span",{class:"chip "+(err?"err":mock?"mock":""),title:err||(mock?"simulated source":"ok"),style:"margin-left:8px"}, el("span",{class:"dot"}), label + (mock?" (sim)":"")));
   }
+  const liveTxt = Object.entries(state.live).map(([k,v]) => `${k} ${fT(v.value_c)} °C`).join(" · ");
+  chips.append(el("span",{class:"chip",style:"margin-left:8px"}, "Live: " + (liveTxt || "-")));
   const ban = $("banners"); ban.replaceChildren();
   for (const [k,msg] of Object.entries(state.errors)) ban.append(el("div",{class:"banner"}, k+": "+msg));
+  if (liveAge !== null && liveAge < -30) ban.append(el("div",{class:"banner"}, `Latest ACQ log line is ${-liveAge} s in the future: the ACQ clock is ahead of this PC. Matched temperatures may be wrong. Check time sync (NTP).`));
   if (state.store.corrupt_lines) ban.append(el("div",{class:"banner"}, `Store has ${state.store.corrupt_lines} unreadable line(s); they were skipped. See app.log.`));
-  const g = $("grid"); g.replaceChildren(...state.items.map(card));
-  $("storeinfo").textContent = `${state.store.records} records in ${state.store.path} · stored values do not depend on source logs`;
-  $("times").textContent = `Last scan ${fmtT(state.last_scan)} · live ${fmtT(state.live_updated)}`;
+  if (!state.items.length && !Object.keys(state.errors).length) ban.append(el("div",{class:"banner"},"No calibration files found yet. Check sources.calibrations in config.json."));
+  $("grid").replaceChildren(...state.items.map(card));
+  $("storeinfo").textContent = `${state.store.records} records in ${state.store.path} · stored values do not depend on source files`;
+  $("times").textContent = `Last scan ${fmtT(state.last_scan)} · live log line ${age(liveAge)}`;
 }
 
 async function openDetail(it){
   const body = $("dlgbody"); body.replaceChildren();
-  body.append(el("div",{class:"row"}, el("h2",{style:"margin:0;font-weight:400"}, it.calibration+" · "+it.camera), el("button",{class:"x",onclick:()=>$("dlg").close()},"Close")));
-  const r = it.record;
-  if (r){
-    const dl = el("dl",{});
-    const add = (k,v) => dl.append(el("dt",{},k), el("dd",{},v));
-    add("Event time", fmtT(r.event_time));
-    add("Temperature", f1(r.temp_c)+" °C ("+r.channel+")");
-    add("Matched sample", fmtT(r.sample_time)+" ("+(r.sample_offset_s>=0?"+":"")+r.sample_offset_s+" s)");
-    add("Event source", r.event_source);
-    add("Temperature source", r.temp_source);
-    add("All channels at event", Object.entries(r.all_channels_c).map(([k,v])=>k+" "+f1(v)).join(" · ") || "-");
-    add("Written", fmtT(r.written_at));
-    body.append(dl);
+  body.append(el("div",{class:"row"}, el("h2",{style:"margin:0;font-weight:400"}, it.label+" · "+it.camera), el("button",{class:"x",onclick:()=>$("dlg").close()},"Close")));
+  const dl = el("dl",{});
+  const add = (k,v) => dl.append(el("dt",{},k), el("dd",{},v));
+  add("Calibration file", it.path);
+  add("Last run (file time)", fmtT(it.last_event));
+  for (const c of it.channels){
+    if (!c.record) continue;
+    const r = c.record;
+    add(c.channel+" at run", `${fT(r.temp_c)} °C · log line ${fmtT(r.sample_time)} (${r.sample_offset_s>=0?"+":""}${r.sample_offset_s} s)`);
   }
+  add("Live", it.channels.map(c => `${c.channel} ${fT(c.live_c)} °C (${age(c.live_age_s)})`).join(" · "));
+  body.append(dl);
   try{
-    const h = await (await fetch("/api/history?calibration="+encodeURIComponent(it.calibration))).json();
+    const h = await (await fetch("/api/history?key="+encodeURIComponent(it.key))).json();
     if (Array.isArray(h) && h.length){
       const tb = el("tbody",{});
-      for (const x of h) tb.append(el("tr",{}, el("td",{},fmtT(x.event_time)), el("td",{},f1(x.temp_c)+" °C"), el("td",{},(x.sample_offset_s>=0?"+":"")+x.sample_offset_s+" s")));
-      body.append(el("h3",{style:"margin:8px 0 0;font-weight:400"},"History"), el("table",{}, el("thead",{}, el("tr",{}, el("th",{},"Run"), el("th",{},"Temp"), el("th",{},"Sample offset"))), tb));
+      for (const x of h) tb.append(el("tr",{}, el("td",{},fmtT(x.event_time)), el("td",{},x.channel), el("td",{},fT(x.temp_c)+" °C"), el("td",{},(x.sample_offset_s>=0?"+":"")+x.sample_offset_s+" s"), el("td",{},fmtT(x.written_at))));
+      body.append(el("h3",{style:"margin:8px 0 0;font-weight:400"},"Stored history"),
+        el("table",{}, el("thead",{}, el("tr",{}, el("th",{},"Run"), el("th",{},"Channel"), el("th",{},"Temp"), el("th",{},"Log offset"), el("th",{},"Stored"))), tb));
     }
   }catch(e){ body.append(el("div",{class:"note"},"History unavailable")); }
   $("dlg").showModal();
@@ -194,7 +229,7 @@ async function refresh(){
     const r = await fetch("/api/state",{cache:"no-store"});
     state = await r.json(); render();
   }catch(e){
-    $("banners").replaceChildren(el("div",{class:"banner"},"Cannot reach the local service. Is run.py running?"));
+    $("banners").replaceChildren(el("div",{class:"banner"},"Cannot reach the local service. Is CalibTemp running?"));
   }
 }
 $("scan").addEventListener("click", async () => {

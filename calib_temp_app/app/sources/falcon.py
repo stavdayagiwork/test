@@ -1,0 +1,223 @@
+"""Real machine sources.
+
+Calibration events
+    <root>\\<machine>\\Cameras\\<camera>\\Calibration\\<lens>\\<relative file>
+    e.g. C:\\Falcon\\Data\\Machine\\Hawk_109143\\Cameras\\CTS_GEN_9\\Calibration\\x4.9\\MicronToRow\\Local_Um2RowPair.csv
+    The calibration time is the file's last-write time (mtime), on the clock of
+    the PC running this app.
+
+Camera temperature (history and live)
+    ACQ daily log: \\\\10.0.10.1\\c$\\Bis\\errorlog\\CtsGrabServer_YYYY_MM_DD.net
+    2026-11-17 13:07:27,315 [02272:   25] INFO  CtsGrabberCLI::Radient(Slave )::Info(0) - DeviceTemperature: 57
+    Timestamps are on the ACQ clock and are read as local time of this PC.
+"""
+from __future__ import annotations
+
+import glob
+import logging
+import os
+import re
+import threading
+from datetime import date, datetime, timedelta
+from typing import Dict, List, Optional, Tuple
+
+from ..models import CalibrationDef, CalibrationEvent, TemperatureSample
+from .base import EventSource, LiveCameraSource, SourceError, TemperatureHistorySource
+
+log = logging.getLogger(__name__)
+
+_LINE = re.compile(
+    r"^(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:[,.](?P<ms>\d{1,3}))?"
+    r".*?\((?P<ch>[A-Za-z]+)\s*\)"
+    r".*?DeviceTemperature\s*[:=]\s*(?P<val>-?\d+(?:\.\d+)?)",
+    re.IGNORECASE,
+)
+
+
+def _local_tz():
+    return datetime.now().astimezone().tzinfo
+
+
+def parse_line(line: str, tz=None) -> Optional[TemperatureSample]:
+    if "emperature" not in line and "EMPERATURE" not in line:   # cheap pre-filter
+        return None
+    m = _LINE.search(line)
+    if not m:
+        return None
+    t = datetime.strptime(m.group("ts"), "%Y-%m-%d %H:%M:%S")
+    if m.group("ms"):
+        t = t.replace(microsecond=int(m.group("ms").ljust(3, "0")) * 1000)
+    t = t.replace(tzinfo=tz or _local_tz())
+    ch = m.group("ch").strip().capitalize()                     # "Slave ", "MASTER" -> "Slave", "Master"
+    return TemperatureSample(ch, t, float(m.group("val")))
+
+
+def _open_text(path: str):
+    with open(path, "rb") as f:
+        head = f.read(4)
+    if head[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return open(path, "r", encoding="utf-16", errors="replace")
+    return open(path, "r", encoding="utf-8-sig", errors="replace")
+
+
+# ---------------------------------------------------------------- events
+
+class CalibFileEventSource(EventSource):
+    name = "calibrations"
+
+    def __init__(self, cfg: dict, channels: List[str]):
+        self.root = cfg["root"]
+        self.machine = cfg.get("machine", "*")
+        self.camera = cfg.get("camera", "*")
+        self.files = cfg.get("files") or [{"name": "MicronToRow", "relative": "MicronToRow/Local_Um2RowPair.csv"}]
+        self.channels = tuple(channels)
+        self.machines_found: List[str] = []
+
+    def discover(self) -> List[CalibrationDef]:
+        if not os.path.isdir(self.root):
+            raise SourceError(f"calibration root not found: {self.root}")
+        out: List[CalibrationDef] = []
+        machines = set()
+        for spec in self.files:
+            rel = spec["relative"].replace("\\", "/")
+            pattern = os.path.join(self.root, self.machine, "Cameras", self.camera, "Calibration", "*", *rel.split("/"))
+            for p in glob.glob(pattern):
+                parts = os.path.normpath(p).split(os.sep)
+                n_rel = len(rel.split("/"))
+                lens = parts[-n_rel - 1]
+                camera = parts[-n_rel - 3]
+                machine = parts[-n_rel - 5]
+                machines.add(machine)
+                out.append(CalibrationDef(
+                    key=f"{machine}/{camera}/{lens}/{spec['name']}",
+                    label=f"{lens} · {spec['name']}",
+                    camera=camera, channels=self.channels, path=p,
+                    lens=lens, kind=spec["name"], machine=machine,
+                ))
+        self.machines_found = sorted(machines)
+        if len(machines) > 1:
+            log.warning("several machine folders match: %s", self.machines_found)
+        return sorted(out, key=lambda d: (d.machine, d.camera, _lens_sort(d.lens), d.kind))
+
+    def last_event(self, cal: CalibrationDef) -> Optional[CalibrationEvent]:
+        try:
+            ts = os.path.getmtime(cal.path)
+        except FileNotFoundError:
+            return None
+        except OSError as e:
+            raise SourceError(f"cannot read {cal.path}: {e}")
+        t = datetime.fromtimestamp(ts).astimezone().replace(microsecond=0)
+        return CalibrationEvent(cal.key, t, cal.path)
+
+
+def _lens_sort(lens: str) -> Tuple[float, str]:
+    m = re.search(r"\d+(?:\.\d+)?", lens)
+    return (float(m.group()) if m else 1e9, lens)
+
+
+# ---------------------------------------------------------------- ACQ log
+
+class CtsLogReader:
+    """Reads DeviceTemperature samples from the ACQ daily logs.
+
+    Whole-day parses are cached by (path, size, mtime) so a re-scan does not
+    re-read an unchanged file. Live reads only the tail of today's file.
+    """
+
+    def __init__(self, cfg: dict):
+        self.dir = cfg["dir"]
+        self.pattern = cfg.get("file_pattern", "CtsGrabServer_%Y_%m_%d.net")
+        self.tail_bytes = int(cfg.get("tail_bytes", 2_000_000))
+        self._cache: Dict[str, Tuple[Tuple[int, float], List[TemperatureSample]]] = {}
+        self._lock = threading.Lock()
+
+    def path_for(self, d: date) -> str:
+        return os.path.join(self.dir, d.strftime(self.pattern))
+
+    def _check_dir(self) -> None:
+        if not os.path.isdir(self.dir):
+            raise SourceError(f"ACQ log folder not reachable: {self.dir}")
+
+    def day(self, d: date) -> List[TemperatureSample]:
+        p = self.path_for(d)
+        try:
+            st = os.stat(p)
+        except FileNotFoundError:
+            self._check_dir()
+            return []
+        except OSError as e:
+            raise SourceError(f"cannot access {p}: {e}")
+        sig = (st.st_size, st.st_mtime)
+        with self._lock:
+            hit = self._cache.get(p)
+            if hit and hit[0] == sig:
+                return hit[1]
+        tz = _local_tz()
+        out: List[TemperatureSample] = []
+        try:
+            with _open_text(p) as f:
+                for line in f:
+                    s = parse_line(line, tz)
+                    if s:
+                        out.append(s)
+        except OSError as e:
+            raise SourceError(f"cannot read {p}: {e}")
+        with self._lock:
+            # keep a few days only
+            if len(self._cache) > 4:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[p] = (sig, out)
+        return out
+
+    def tail_latest(self, d: date) -> Dict[str, TemperatureSample]:
+        p = self.path_for(d)
+        try:
+            size = os.path.getsize(p)
+        except FileNotFoundError:
+            self._check_dir()
+            return {}
+        except OSError as e:
+            raise SourceError(f"cannot access {p}: {e}")
+        tz = _local_tz()
+        latest: Dict[str, TemperatureSample] = {}
+        try:
+            with open(p, "rb") as f:
+                f.seek(max(0, size - self.tail_bytes))
+                data = f.read()
+        except OSError as e:
+            raise SourceError(f"cannot read {p}: {e}")
+        enc = "utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8"
+        for line in data.decode(enc, errors="replace").splitlines():
+            s = parse_line(line, tz)
+            if s and (s.channel not in latest or s.time >= latest[s.channel].time):
+                latest[s.channel] = s
+        return latest
+
+
+class CtsLogHistory(TemperatureHistorySource):
+    name = "ACQ log"
+
+    def __init__(self, reader: CtsLogReader):
+        self.reader = reader
+
+    def samples(self, start: datetime, end: datetime) -> List[TemperatureSample]:
+        out: List[TemperatureSample] = []
+        d = start.date()
+        while d <= end.date():
+            out.extend(s for s in self.reader.day(d) if start <= s.time <= end)
+            d += timedelta(days=1)
+        return out
+
+
+class CtsLogLive(LiveCameraSource):
+    name = "ACQ log"
+
+    def __init__(self, reader: CtsLogReader):
+        self.reader = reader
+
+    def current(self) -> Dict[str, TemperatureSample]:
+        today = datetime.now().date()
+        latest = self.reader.tail_latest(today)
+        if not latest:  # just after midnight, or today's file not created yet
+            latest = self.reader.tail_latest(today - timedelta(days=1))
+        return latest

@@ -35,15 +35,27 @@ jobs:
       - name: Smoke test EXE
         shell: pwsh
         run: |
+          # 1) First run, default config: real paths do not exist on CI, so expect
+          #    source errors reported (not a crash), UI served, config.json created.
           $p = Start-Process -FilePath dist\CalibTemp.exe -ArgumentList "--no-browser" -WorkingDirectory dist -PassThru
           Start-Sleep -Seconds 8
           $r = Invoke-RestMethod http://127.0.0.1:8765/api/state
           $ui = Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing
           Stop-Process -Id $p.Id -Force
-          if ($r.items.Count -lt 1) { throw "no items from /api/state" }
           if ($ui.Content -notmatch "Return") { throw "UI page not served" }
           if (-not (Test-Path dist\config.json)) { throw "config.json was not created" }
-          Write-Host "OK: $($r.items.Count) calibrations, $($r.store.records) records"
+          if (-not $r.errors.calibrations) { throw "missing calibration root not reported" }
+          Write-Host "OK default config: errors reported -> $($r.errors | ConvertTo-Json -Compress)"
+          Start-Sleep -Seconds 2
+          # 2) Simulated sources: full pipeline must produce calibrations and records.
+          Copy-Item config.mock.json dist\
+          $p = Start-Process -FilePath dist\CalibTemp.exe -ArgumentList "--no-browser","--config","config.mock.json" -WorkingDirectory dist -PassThru
+          Start-Sleep -Seconds 8
+          $r = Invoke-RestMethod http://127.0.0.1:8765/api/state
+          Stop-Process -Id $p.Id -Force
+          if ($r.items.Count -lt 1) { throw "no items from /api/state (mock)" }
+          if ($r.store.records -lt 1) { throw "no records stored (mock)" }
+          Write-Host "OK mock: $($r.items.Count) calibrations, $($r.store.records) records"
 
       - name: Package
         shell: pwsh
@@ -51,6 +63,7 @@ jobs:
           New-Item -ItemType Directory pkg | Out-Null
           Copy-Item dist\CalibTemp.exe pkg\
           Copy-Item config.example.json pkg\
+          Copy-Item config.mock.json pkg\
           Copy-Item README.md pkg\
 
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,122 @@
+import os
+import sys
+import tempfile
+import time
+import unittest
+from datetime import date, datetime, timedelta
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app.sources.base import SourceError  # noqa: E402
+from app.sources.falcon import (CalibFileEventSource, CtsLogHistory, CtsLogLive, CtsLogReader,  # noqa: E402
+                                parse_line)
+
+SAMPLE = "2026-11-17 13:07:27,315 [02272:   25] INFO  CtsGrabberCLI::Radient(Slave )::Info(0) - DeviceTemperature: 57"
+
+
+def L(ts, ch, v, ms="000"):
+    return f"{ts},{ms} [02272:   25] INFO  CtsGrabberCLI::Radient({ch} )::Info(0) - DeviceTemperature: {v}\n"
+
+
+class ParseTests(unittest.TestCase):
+    def test_user_sample_line(self):
+        s = parse_line(SAMPLE)
+        self.assertEqual(s.channel, "Slave")
+        self.assertEqual(s.value_c, 57.0)
+        self.assertEqual(s.time.replace(tzinfo=None), datetime(2026, 11, 17, 13, 7, 27, 315000))
+
+    def test_master_and_case_insensitive(self):
+        s = parse_line("2026-11-17 13:07:28,001 [1] INFO X::Radient(Master)::Info(0) - devicetemperature: 58")
+        self.assertEqual((s.channel, s.value_c), ("Master", 58.0))
+
+    def test_ignores_other_lines(self):
+        self.assertIsNone(parse_line("2026-11-17 13:07:27,315 [02272:   25] INFO  CtsGrabberCLI::Radient(Slave )::Info(0) - FrameRate: 120"))
+        self.assertIsNone(parse_line("garbage DeviceTemperature: 5"))
+
+
+class LogTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.reader = CtsLogReader({"dir": self.dir, "tail_bytes": 4096})
+
+    def write(self, d, lines, enc="utf-8"):
+        with open(self.reader.path_for(d), "w", encoding=enc, newline="\r\n") as f:
+            f.writelines(lines)
+
+    def test_filename_pattern(self):
+        self.assertTrue(self.reader.path_for(date(2026, 11, 17)).endswith("CtsGrabServer_2026_11_17.net"))
+
+    def test_history_crosses_midnight(self):
+        self.write(date(2026, 11, 17), [L("2026-11-17 23:59:50", "Master", 57)])
+        self.write(date(2026, 11, 18), [L("2026-11-18 00:00:10", "Master", 58)])
+        h = CtsLogHistory(self.reader)
+        tz = datetime.now().astimezone().tzinfo
+        t = datetime(2026, 11, 18, 0, 0, 0, tzinfo=tz)
+        vals = sorted(s.value_c for s in h.samples(t - timedelta(seconds=30), t + timedelta(seconds=30)))
+        self.assertEqual(vals, [57.0, 58.0])
+
+    def test_utf16_log(self):
+        self.write(date(2026, 11, 17), [L("2026-11-17 13:00:00", "Slave", 56)], enc="utf-16")
+        self.assertEqual(self.reader.day(date(2026, 11, 17))[0].value_c, 56.0)
+
+    def test_cache_refreshes_when_file_grows(self):
+        d = date(2026, 11, 17)
+        self.write(d, [L("2026-11-17 13:00:00", "Slave", 56)])
+        self.assertEqual(len(self.reader.day(d)), 1)
+        time.sleep(0.01)
+        with open(self.reader.path_for(d), "a", encoding="utf-8") as f:
+            f.write(L("2026-11-17 13:01:00", "Slave", 57))
+        self.assertEqual(len(self.reader.day(d)), 2)
+
+    def test_live_takes_latest_per_channel_from_tail(self):
+        today = datetime.now().date()
+        ts = today.strftime("%Y-%m-%d")
+        filler = ["2026-01-01 00:00:00,000 noise line " + "x" * 80 + "\n"] * 200
+        self.write(today, filler + [L(ts + " 08:00:00", "Master", 55), L(ts + " 08:00:01", "Slave", 54),
+                                    L(ts + " 09:00:00", "Master", 57), L(ts + " 09:00:01", "Slave", 56)])
+        cur = CtsLogLive(self.reader).current()
+        self.assertEqual((cur["Master"].value_c, cur["Slave"].value_c), (57.0, 56.0))
+
+    def test_missing_dir_is_source_error(self):
+        r = CtsLogReader({"dir": os.path.join(self.dir, "nope")})
+        with self.assertRaises(SourceError):
+            r.day(date(2026, 11, 17))
+
+    def test_missing_day_file_is_empty_not_error(self):
+        self.assertEqual(self.reader.day(date(2020, 1, 1)), [])
+
+
+class DiscoveryTests(unittest.TestCase):
+    def test_finds_lenses_and_uses_mtime(self):
+        root = tempfile.mkdtemp()
+        paths = {}
+        for lens in ("x4.9", "x10", "x2.5"):
+            d = os.path.join(root, "Hawk_109143", "Cameras", "CTS_GEN_9", "Calibration", lens, "MicronToRow")
+            os.makedirs(d)
+            p = os.path.join(d, "Local_Um2RowPair.csv")
+            open(p, "w").close()
+            paths[lens] = p
+        # a lens folder without the calibration file must be ignored
+        os.makedirs(os.path.join(root, "Hawk_109143", "Cameras", "CTS_GEN_9", "Calibration", "x50", "MicronToRow"))
+        t = datetime(2026, 11, 17, 13, 7, 30).timestamp()
+        os.utime(paths["x4.9"], (t, t))
+
+        src = CalibFileEventSource({"root": root, "camera": "CTS_GEN_9",
+                                    "files": [{"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"}]},
+                                   ["Master", "Slave"])
+        defs = src.discover()
+        self.assertEqual([d.lens for d in defs], ["x2.5", "x4.9", "x10"])
+        d49 = defs[1]
+        self.assertEqual(d49.machine, "Hawk_109143")
+        self.assertEqual(d49.key, "Hawk_109143/CTS_GEN_9/x4.9/MicronToRow")
+        ev = src.last_event(d49)
+        self.assertEqual(ev.time.replace(tzinfo=None), datetime(2026, 11, 17, 13, 7, 30))
+
+    def test_missing_root_is_source_error(self):
+        src = CalibFileEventSource({"root": "/nonexistent/x"}, ["Master"])
+        with self.assertRaises(SourceError):
+            src.discover()
+
+
+if __name__ == "__main__":
+    unittest.main()

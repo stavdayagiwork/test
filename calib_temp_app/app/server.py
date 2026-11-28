@@ -15,52 +15,67 @@ from .store import RecordStore
 log = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 
+# Worst first: drives the card's overall status.
+_RANK = {"out_band": 0, "pending": 1, "stale_live": 2, "no_live": 3, "in_band": 4, "never_run": 5}
+
+
+def _channel_state(cfg, store, cal, ch, live_vals, pend_map, now):
+    tol = float(cfg["tolerance_c"])
+    rec = store.latest(cal.key, ch)
+    s = live_vals.get(ch)
+    live_c = s.value_c if s else None
+    live_age = round((now - s.time).total_seconds()) if s else None
+    pend = pend_map.get((cal.key, ch))
+    delta = round(live_c - rec.temp_c, 2) if (rec and live_c is not None) else None
+    if rec is None:
+        status = "pending" if pend else "never_run"
+    elif live_c is None:
+        status = "no_live"
+    elif live_age is not None and live_age > cfg["live_stale_s"]:
+        status = "stale_live"
+    else:
+        status = "in_band" if abs(delta) <= tol else "out_band"
+    newer = bool(pend and rec and pend.event_time and
+                 datetime.fromisoformat(pend.event_time) > datetime.fromisoformat(rec.event_time))
+    return {
+        "channel": ch, "status": status, "record": rec.to_dict() if rec else None,
+        "live_c": live_c, "live_time": s.time.isoformat(timespec="seconds") if s else None,
+        "live_age_s": live_age, "delta_c": delta,
+        "pending": pend.__dict__ if pend else None, "newer_run_pending": newer,
+    }
+
 
 def build_state(cfg: dict, store: RecordStore, scanner: Scanner, live: LivePoller) -> dict:
     sc = scanner.snapshot()
     lv = live.snapshot()
-    tol = float(cfg["tolerance_c"])
+    now = datetime.now().astimezone()
     items = []
-    for cal in cfg["calibrations"]:
-        name, cam, ch = cal["name"], cal["camera"], cal["temp_channel"]
-        rec = store.latest(name, ch)
-        live_c = lv["values"].get(cam)
-        pend = sc["pending"].get(name)
-        delta = round(live_c - rec.temp_c, 2) if (rec and live_c is not None) else None
-        if rec is None and pend is None:
-            status = "never_run" if sc["last_events"].get(name, "x") is None else "unknown"
-        elif rec is None:
-            status = "pending"
-        elif delta is None:
-            status = "no_live"
-        else:
-            status = "in_band" if abs(delta) <= tol else "out_band"
+    for cal in sc["defs"]:
+        chans = [_channel_state(cfg, store, cal, ch, lv["values"], sc["pending"], now) for ch in cal.channels]
+        worst = min(chans, key=lambda c: _RANK[c["status"]])
+        with_delta = [c for c in chans if c["delta_c"] is not None]
+        head = max(with_delta, key=lambda c: abs(c["delta_c"])) if with_delta else None
         items.append({
-            "calibration": name,
-            "camera": cam,
-            "temp_channel": ch,
-            "status": status,
-            "record": rec.to_dict() if rec else None,
-            "live_c": live_c,
-            "delta_c": delta,
-            "pending": pend.__dict__ if pend else None,
-            "newer_run_pending": bool(pend and rec and pend.event_time and
-                                      datetime.fromisoformat(pend.event_time) > datetime.fromisoformat(rec.event_time)),
+            "key": cal.key, "label": cal.label, "camera": cal.camera, "lens": cal.lens,
+            "kind": cal.kind, "machine": cal.machine, "path": cal.path,
+            "last_event": sc["last_events"].get(cal.key),
+            "status": worst["status"], "headline": head["channel"] if head else None,
+            "channels": chans,
         })
+    machines = sorted({c.machine for c in sc["defs"] if c.machine})
+    live_vals = {k: {"value_c": v.value_c, "time": v.time.isoformat(timespec="seconds"),
+                     "age_s": round((now - v.time).total_seconds())} for k, v in lv["values"].items()}
     return {
-        "now": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "machine_id": cfg.get("machine_id", ""),
-        "tolerance_c": tol,
-        "acq_host": cfg["sources"]["acq"].get("host", "10.0.10.1"),
-        "sources": {
-            "events": cfg["sources"]["events"]["type"],
-            "temperature_pc": cfg["sources"]["temperature_pc"]["type"],
-            "acq": cfg["sources"]["acq"]["type"],
-        },
-        "errors": {**sc["errors"], **({"acq": lv["error"]} if lv["error"] else {})},
+        "now": now.isoformat(timespec="seconds"),
+        "machines": machines,
+        "tolerance_c": float(cfg["tolerance_c"]),
+        "live_stale_s": cfg["live_stale_s"],
+        "sources": {k: v["type"] for k, v in cfg["sources"].items()},
+        "temperature_dir": cfg["sources"]["temperature"].get("dir", ""),
+        "errors": {**sc["errors"], **({"live": lv["error"]} if lv["error"] else {})},
         "last_scan": sc["last_scan"],
         "live_updated": lv["updated"],
-        "live": lv["values"],
+        "live": live_vals,
         "store": {"path": store.path, "records": len(store.all()), "corrupt_lines": store.corrupt_lines},
         "items": items,
     }
@@ -86,11 +101,10 @@ def make_handler(cfg, store, scanner, live, scan_lock: threading.Lock):
                 return self._json(build_state(cfg, store, scanner, live))
             if u.path == "/api/history":
                 q = parse_qs(u.query)
-                cal = (q.get("calibration") or [""])[0]
-                c = next((c for c in cfg["calibrations"] if c["name"] == cal), None)
-                if not c:
-                    return self._json({"error": "unknown calibration"}, 404)
-                return self._json([r.to_dict() for r in store.history(cal, c["temp_channel"])])
+                key = (q.get("key") or [""])[0]
+                recs = [r for r in store.all() if r.calibration == key]
+                recs.sort(key=lambda r: (datetime.fromisoformat(r.event_time), r.channel), reverse=True)
+                return self._json([r.to_dict() for r in recs])
             if u.path in ("/", "/index.html"):
                 return self._file("index.html", "text/html; charset=utf-8")
             self._json({"error": "not found"}, 404)
@@ -120,6 +134,5 @@ def make_handler(cfg, store, scanner, live, scan_lock: threading.Lock):
 
 
 def serve(cfg, store, scanner, live, scan_lock) -> ThreadingHTTPServer:
-    httpd = ThreadingHTTPServer((cfg["http_host"], int(cfg["http_port"])),
-                                make_handler(cfg, store, scanner, live, scan_lock))
-    return httpd
+    return ThreadingHTTPServer((cfg["http_host"], int(cfg["http_port"])),
+                               make_handler(cfg, store, scanner, live, scan_lock))

@@ -3,17 +3,22 @@ from __future__ import annotations
 from typing import Tuple
 
 from .base import EventSource, LiveCameraSource, TemperatureHistorySource
-from . import mock, real
+from . import falcon, mock
 
 
 def build_sources(cfg: dict) -> Tuple[EventSource, TemperatureHistorySource, LiveCameraSource]:
-    cals = [c["name"] for c in cfg["calibrations"]]
-    temp_channels = sorted({c["temp_channel"] for c in cfg["calibrations"]} | set(cfg.get("temp_channels", [])))
-    cam_channels = sorted({c["camera"] for c in cfg["calibrations"]} | set(cfg.get("cameras", [])))
+    channels = list(cfg["channels"])
     s = cfg["sources"]
 
-    ev = mock.MockEventSource(cals) if s["events"]["type"] == "mock" else real.LogFolderEventSource(s["events"])
-    th = (mock.MockTemperatureHistory(temp_channels, lag_s=s["temperature_pc"].get("mock_lag_s", 90))
-          if s["temperature_pc"]["type"] == "mock" else real.TemperaturePcHistory(s["temperature_pc"]))
-    lv = mock.MockLiveCameras(cam_channels) if s["acq"]["type"] == "mock" else real.AcqLiveCameras(s["acq"])
+    if s["calibrations"]["type"] == "mock":
+        ev: EventSource = mock.MockEventSource(channels)
+    else:
+        ev = falcon.CalibFileEventSource(s["calibrations"], channels)
+
+    if s["temperature"]["type"] == "mock":
+        th: TemperatureHistorySource = mock.MockTemperatureHistory(channels, lag_s=s["temperature"].get("mock_lag_s", 90))
+        lv: LiveCameraSource = mock.MockLiveCameras(channels)
+    else:
+        reader = falcon.CtsLogReader(s["temperature"])
+        th, lv = falcon.CtsLogHistory(reader), falcon.CtsLogLive(reader)
     return ev, th, lv

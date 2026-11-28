@@ -1,6 +1,6 @@
 # Calibration Temperature Tracker
 
-For each configured calibration this app finds when it last ran, takes the temperature the dedicated temperature PC recorded at that moment, and stores the value permanently. It also shows how far the current camera temperature (from the ACQ at 10.0.10.1) is from that stored value.
+For each lens calibration this app finds when it last ran and takes the CTS camera temperature (Master and Slave) that the ACQ logged at that moment. It stores that value permanently and shows how far the current camera temperature is from it.
 
 UI: "Return to Calibration" (design concept 3). It uses Python 3.8+ and only the standard library, so there is nothing to install.
 
@@ -9,47 +9,60 @@ UI: "Return to Calibration" (design concept 3). It uses Python 3.8+ and only the
 ## Run
 
 ```
-copy config.example.json config.json     (Windows)
-python run.py                             opens http://127.0.0.1:8765/
+python run.py                             creates config.json on first run, opens http://127.0.0.1:8765/
+python run.py --config config.mock.json   simulated data
 python -m unittest discover -s tests      tests
 ```
+
+## Data sources (real machine)
+
+**Calibration time**: the last-write time (mtime) of each calibration file. Lens folders are discovered automatically on every scan:
+
+```
+C:\Falcon\Data\Machine\<machine>\Cameras\CTS_GEN_9\Calibration\<lens>\MicronToRow\Local_Um2RowPair.csv
+```
+
+`machine` is `*` (auto); the folder name, e.g. `Hawk_109143`, is shown in the header. To track more calibration types, add entries to `sources.calibrations.files`.
+
+**Camera temperature** (history and live) comes from the ACQ daily log:
+
+```
+\\10.0.10.1\c$\Bis\errorlog\CtsGrabServer_YYYY_MM_DD.net
+2026-11-17 13:07:27,315 [02272:   25] INFO  CtsGrabberCLI::Radient(Slave )::Info(0) - DeviceTemperature: 57
+```
+
+- Channels are `Master` and `Slave`. A record is stored for each channel, together with a snapshot of all channels at the run time.
+- At calibration time, the app uses the log line nearest to the run time, within ±`match_window_s` seconds (default 300). If the window crosses midnight, both days' files are read.
+- Live: the last `DeviceTemperature` line in the tail of today's file. Yesterday's file is used if today's has no reading yet. The age of that line is shown.
+- Whole-day parses are cached and re-read only when the file changes.
 
 ## How it works
 
 ```
-EventSource ──► Scanner (every scan_interval_s) ──► RecordStore (data/calibration_temps.jsonl)
-TemperatureHistorySource ─┘                               │
-LiveCameraSource (ACQ) ──► LivePoller (every live_interval_s) ──► /api/state ──► UI
+CalibFileEventSource ─► Scanner (every scan_interval_s) ─► RecordStore (data/calibration_temps.jsonl)
+CtsLogHistory ────────┘                                         │
+CtsLogLive ──────────► LivePoller (every live_interval_s) ─► /api/state ─► UI
 ```
 
-- **Matching**: the scanner uses the temperature sample nearest to the event time, within ±`match_window_s` seconds. The signed offset is stored with every record.
-- **Pending**: the temperature PC may log with a delay. If it has no sample yet, the item stays pending and is retried on every scan. After `give_up_after_h` hours it is reported as unresolvable.
 - **Store**: append-only JSON Lines.
   - Each write is fsync'ed.
-  - The key is calibration + event time + channel, so re-scans never create duplicates.
-  - If a crash leaves a truncated last line, that line is skipped and reported. It never blocks startup.
-  - Records are never re-derived, so deleting the source logs does not affect them.
-- **Snapshot**: every record also stores all temperature channels at the event time, not only the mapped one.
-- **Δ** = live camera temperature (ACQ) minus stored temperature (temperature PC channel). The mapping is per calibration in config (`camera`, `temp_channel`).
+  - The key is calibration + run time + channel, so re-scans never create duplicates.
+  - If a crash leaves a truncated last line, that line is skipped and reported.
+  - Records are never re-derived, so deleting the calibration CSV or the ACQ logs does not affect them.
+- **Pending**: if the log has no line near the run yet, the item stays pending and is retried on every scan. After `give_up_after_h` hours it is reported as unresolvable.
+- **Δ** = live temperature minus the stored temperature at the run, per channel. The card headline shows the channel with the largest |Δ|.
 
-## Connecting the real machine
-
-All three sources are simulated (`"type": "mock"`). To connect the real machine, implement the matching class in `app/sources/real.py` and set `type` to anything other than `mock`:
-
-| Source | Class | Needed |
-|---|---|---|
-| Calibration runs | `LogFolderEventSource` | log location, file pattern, line format, timestamp format and timezone |
-| Temperature PC | `TemperaturePcHistory` | address, access method (share/HTTP/DB/CSV), sample period, channel names |
-| ACQ 10.0.10.1 | `AcqLiveCameras` | API/protocol for current camera temperatures |
-
-A source that fails raises `SourceError`. The UI shows it as a banner and keeps running.
+`config.mock.json` runs everything on simulated data: `CalibTemp.exe --config config.mock.json`.
 
 ## Known limitations / open decisions
 
-- **Clock sync**: event time comes from the machine and samples come from the temperature PC. If their clocks differ, the matched value is wrong and nothing reports it. Both clocks must be synced with NTP. `sample_offset_s` only measures the gap between the timestamps; it cannot detect clock skew.
-- **Only the last run**: the scanner asks for each calibration's last run. If a calibration runs twice between scans, the earlier run is never stored. Keep `scan_interval_s` well below the shortest time between two runs, or extend `EventSource` to return all runs since a given time.
-- **Two different sensors**: Δ compares a camera sensor (ACQ) with a temperature PC channel. If the two sensors have a constant offset between them, Δ includes it. Confirm the offset or calibrate it out.
-- **Scanner runs only with the app**: the scanner runs only while `run.py` is running. Run it at logon or as a scheduled task, or logs deleted while it is down will cause missed runs.
+- **mtime as calibration time**: the app assumes the CSV is written only when the calibration runs. Anything else that rewrites or touches the file (a manual edit, a restore from backup, some copy tools) will look like a new calibration. If the CSV or another file records the real calibration time, that source is better.
+- **Clock skew**: the run time comes from this PC's clock and the log timestamps come from the ACQ clock. If the clocks differ, the wrong line is matched and nothing reports it. Sync both with NTP. The UI shows a warning if the latest ACQ line is in the future relative to this PC, but it cannot detect a lag.
+- **Integer resolution**: the log reports whole degrees. Tolerance defaults to ±1 °C, so a Δ of ±1 counts as in band.
+- **Window vs log rate**: `match_window_s` must be larger than the interval between `DeviceTemperature` lines, or runs stay pending.
+- **Only the last run**: a lens recalibrated twice between scans (60 s) keeps only the later run.
+- **Access to `\\10.0.10.1\c$`**: the account running the app needs rights to the ACQ admin share. If the app is started by Task Scheduler as SYSTEM, it has no network credentials; run it as the operator user instead.
+- **Scanner runs only with the app**: the scanner runs only while the app runs. Start it at logon.
 
 ## Windows EXE
 

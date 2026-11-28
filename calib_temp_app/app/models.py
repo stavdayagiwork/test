@@ -62,3 +62,16 @@ class PendingItem:
     channel: str
     event_time: Optional[str]
     reason: str
+
+
+@dataclass(frozen=True)
+class CalibrationDef:
+    """A calibration the app tracks, discovered from disk or config."""
+    key: str                    # unique id, e.g. "CTS_GEN_9/x4.9/MicronToRow"
+    label: str                  # display, e.g. "x4.9 · MicronToRow"
+    camera: str                 # e.g. "CTS_GEN_9"
+    channels: tuple             # temperature channels to capture, e.g. ("Master", "Slave")
+    path: str = ""              # calibration file (event source specific)
+    lens: str = ""
+    kind: str = ""
+    machine: str = ""
