@@ -1,0 +1,30 @@
+{
+  "store_path": "data/calibration_temps.jsonl",
+  "scan_interval_s": 60,
+  "live_interval_s": 10,
+  "live_stale_s": 600,
+  "tolerance_c": 1.0,
+  "match_window_s": 300,
+  "give_up_after_h": 24,
+  "channels": ["Master", "Slave"],
+  "http_host": "127.0.0.1",
+  "http_port": 8765,
+
+  "sources": {
+    "calibrations": {
+      "type": "falcon",
+      "root": "C:\\Falcon\\Data\\Machine",
+      "machine": "*",
+      "camera": "CTS_GEN_9",
+      "files": [
+        {"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"}
+      ]
+    },
+    "temperature": {
+      "type": "cts_log",
+      "dir": "\\\\10.0.10.1\\c$\\Bis\\errorlog",
+      "file_pattern": "CtsGrabServer_%Y_%m_%d.net",
+      "tail_bytes": 2000000
+    }
+  }
+}
