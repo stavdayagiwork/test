@@ -2,7 +2,11 @@
 
 For each lens calibration this app finds when it last ran and takes the CTS camera temperature (Master and Slave) that the ACQ logged at that moment. It stores that value permanently and shows how far the current camera temperature is from it.
 
-Native Windows desktop window (tkinter), titled "Return to Calibration" (design concept 3). It opens no network port and needs no browser. It uses Python 3.8+ and only the standard library, so there is nothing to install.
+Native Windows desktop window (tkinter), titled "Return to Calibration" (design concept 3).
+
+- The left side lists calibration families (e.g. MicronToRow), each with a summary like "3/5 at calibration conditions".
+- Hovering a family shows all of its lenses on the right as compact rows: the delta from the calibration temperature, a tolerance bar per channel, and **"Same conditions as calibration"** when every channel is within tolerance.
+- New calibration types added to `sources.calibrations.files` appear as new families automatically. It opens no network port and needs no browser. It uses Python 3.8+ and only the standard library, so there is nothing to install.
 
 ![main](../ci-screens/ui-main.png)
 

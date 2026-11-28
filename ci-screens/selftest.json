@@ -1,7 +1,10 @@
 {
- "items": 5,
- "cards": 5,
- "records": 10,
+ "items": 7,
+ "families": 2,
+ "rows": 5,
+ "selected_family_lenses": 5,
+ "rebuilt_on_refresh": false,
+ "records": 14,
  "errors": {},
  "screenshots": [
   "ui-main.png",
