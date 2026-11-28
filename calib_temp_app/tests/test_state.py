@@ -24,7 +24,8 @@ class StateTests(unittest.TestCase):
         sc.scan_once()
         live.poll_once()
         st = build_state(cfg, store, sc, live)
-        self.assertEqual(len(st["items"]), 5)
+        self.assertEqual(len(st["items"]), 7)
+        self.assertEqual(sorted({i["kind"] for i in st["items"]}), ["MicronToRow", "SimFamilyB"])
         for it in st["items"]:
             self.assertEqual([c["channel"] for c in it["channels"]], ["Master", "Slave"])
             self.assertIn(it["status"], {"in_band", "out_band", "pending", "stale_live", "no_live", "never_run"})

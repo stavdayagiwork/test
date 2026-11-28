@@ -125,7 +125,15 @@ def selftest(outdir, cfg, store, scanner, live, scan_lock) -> int:
     app = App(root, cfg, store, scanner, live, scan_lock)
     for _ in range(20):
         root.update()
-    result = {"items": len(app.state["items"]), "cards": len(app.cards),
+    groups = app.groups()
+    sel = groups.get(app.selected, [])
+    # Flicker regression: a refresh with unchanged data must not recreate widgets.
+    before = [str(w) for w in (*app.tiles.values(), *app.rows.values(), *app.chips.winfo_children())]
+    app.refresh()
+    app.refresh()
+    after = [str(w) for w in (*app.tiles.values(), *app.rows.values(), *app.chips.winfo_children())]
+    result = {"items": len(app.state["items"]), "families": len(app.tiles), "rows": len(app.rows),
+              "selected_family_lenses": len(sel), "rebuilt_on_refresh": before != after,
               "records": app.state["store"]["records"], "errors": app.state["errors"], "screenshots": []}
 
     def grab(widget, name):
@@ -154,7 +162,9 @@ def selftest(outdir, cfg, store, scanner, live, scan_lock) -> int:
     with open(os.path.join(outdir, "selftest.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, indent=1)
     print(json.dumps(result))
-    return 0 if result["cards"] == result["items"] and result["items"] > 0 else 1
+    ok = (result["items"] > 0 and result["families"] == len(groups) and result["rows"] == len(sel)
+          and not result["rebuilt_on_refresh"])
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

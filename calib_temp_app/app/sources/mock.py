@@ -23,18 +23,20 @@ def _temp(channel: str, t: datetime) -> float:
 
 
 class MockEventSource(EventSource):
-    LENSES = ["x2.5", "x4.9", "x10", "x20", "x50"]
-    AGES_H = [50, 75, 140, 0.005, 330]
+    # (family, lens, age in hours). The second family only demonstrates grouping.
+    CALS = [("MicronToRow", "x2.5", 50), ("MicronToRow", "x4.9", 75), ("MicronToRow", "x10", 140),
+            ("MicronToRow", "x20", 0.005), ("MicronToRow", "x50", 330),
+            ("SimFamilyB", "x4.9", 30), ("SimFamilyB", "x10", 260)]
 
     def __init__(self, channels: List[str]):
         now = _now().replace(microsecond=0)
         self.defs = []
         self.times = {}
-        for lens, age in zip(self.LENSES, self.AGES_H):
-            d = CalibrationDef(key=f"SIM/CTS_GEN_9/{lens}/MicronToRow", label=f"{lens} · MicronToRow",
+        for kind, lens, age in self.CALS:
+            d = CalibrationDef(key=f"SIM/CTS_GEN_9/{lens}/{kind}", label=f"{lens} · {kind}",
                                camera="CTS_GEN_9", channels=tuple(channels),
-                               path=f"mock://Calibration/{lens}/MicronToRow/Local_Um2RowPair.csv",
-                               lens=lens, kind="MicronToRow", machine="SIM")
+                               path=f"mock://Calibration/{lens}/{kind}/file.csv",
+                               lens=lens, kind=kind, machine="SIM")
             self.defs.append(d)
             self.times[d.key] = now - timedelta(hours=age)
 
