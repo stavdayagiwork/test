@@ -1,0 +1,60 @@
+name: Build CalibTemp.exe
+
+on:
+  push:
+    paths:
+      - "calib_temp_app/**"
+      - ".github/workflows/build-calib-exe.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: calib_temp_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Install PyInstaller
+        run: python -m pip install pyinstaller==6.10.0
+
+      - name: Build
+        run: >
+          pyinstaller run.py --onefile --name CalibTemp --noconfirm
+          --add-data "app/static;app/static"
+          --add-data "config.example.json;."
+
+      - name: Smoke test EXE
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\CalibTemp.exe -ArgumentList "--no-browser" -WorkingDirectory dist -PassThru
+          Start-Sleep -Seconds 8
+          $r = Invoke-RestMethod http://127.0.0.1:8765/api/state
+          $ui = Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing
+          Stop-Process -Id $p.Id -Force
+          if ($r.items.Count -lt 1) { throw "no items from /api/state" }
+          if ($ui.Content -notmatch "Return") { throw "UI page not served" }
+          if (-not (Test-Path dist\config.json)) { throw "config.json was not created" }
+          Write-Host "OK: $($r.items.Count) calibrations, $($r.store.records) records"
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory pkg | Out-Null
+          Copy-Item dist\CalibTemp.exe pkg\
+          Copy-Item config.example.json pkg\
+          Copy-Item README.md pkg\
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CalibTemp-windows
+          path: calib_temp_app/pkg/
+          retention-days: 30

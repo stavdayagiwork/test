@@ -50,3 +50,13 @@ A source that fails raises `SourceError`. The UI shows it as a banner and keeps 
 - **Only the last run**: the scanner asks for each calibration's last run. If a calibration runs twice between scans, the earlier run is never stored. Keep `scan_interval_s` well below the shortest time between two runs, or extend `EventSource` to return all runs since a given time.
 - **Two different sensors**: Δ compares a camera sensor (ACQ) with a temperature PC channel. If the two sensors have a constant offset between them, Δ includes it. Confirm the offset or calibrate it out.
 - **Scanner runs only with the app**: the scanner runs only while `run.py` is running. Run it at logon or as a scheduled task, or logs deleted while it is down will cause missed runs.
+
+## Windows EXE
+
+Every push that touches `calib_temp_app/` triggers the GitHub Actions workflow `Build CalibTemp.exe` on `windows-latest`. The workflow runs the tests, builds the EXE with PyInstaller (one file), checks that the EXE serves the API and the UI, and uploads the artifact `CalibTemp-windows`.
+
+To download it: GitHub → Actions → Build CalibTemp.exe → latest run → Artifacts.
+
+- Put `CalibTemp.exe` in its own folder, for example `C:\CalibTemp\`. On first run it creates `config.json` and `data\` next to itself.
+- Double-click the EXE. A console window shows the log, and the browser opens http://127.0.0.1:8765/.
+- To start it automatically, use Task Scheduler → At log on → `C:\CalibTemp\CalibTemp.exe --no-browser`.

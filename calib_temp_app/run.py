@@ -4,12 +4,17 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import shutil
 import sys
 import threading
 import webbrowser
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+FROZEN = getattr(sys, "frozen", False)
+# HERE: where config.json and data/ live (next to the EXE when frozen).
+# BUNDLE: where bundled read-only files live (PyInstaller unpack dir when frozen).
+HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))
+BUNDLE = getattr(sys, "_MEIPASS", HERE)
+sys.path.insert(0, BUNDLE)
 
 from app.config import load_config  # noqa: E402
 from app.scanner import LivePoller, Scanner, run_periodic  # noqa: E402
@@ -25,7 +30,11 @@ def main() -> None:
     args = ap.parse_args()
 
     if not os.path.exists(args.config):
-        sys.exit(f"Config not found: {args.config}\nCopy config.example.json to config.json and edit it.")
+        example = os.path.join(BUNDLE, "config.example.json")
+        if not os.path.exists(example):
+            sys.exit(f"Config not found: {args.config}")
+        shutil.copyfile(example, args.config)
+        print(f"Created {args.config} from example (simulated sources). Edit it and restart.")
     cfg = load_config(args.config)
 
     log_path = os.path.join(os.path.dirname(cfg["store_path"]), "app.log")
