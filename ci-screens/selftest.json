@@ -1,0 +1,10 @@
+{
+ "items": 5,
+ "cards": 5,
+ "records": 10,
+ "errors": {},
+ "screenshots": [
+  "ui-main.png",
+  "ui-detail.png"
+ ]
+}
