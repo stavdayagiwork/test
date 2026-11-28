@@ -109,7 +109,10 @@ def set_text(widget, text, **kw):
 
 
 def category_of(it):
-    return f"{it['kind']}|{it['camera']}"
+    return f"{it['group']}|{it['camera']}|{it['kind']}"
+
+
+CHANNEL_ORDER = ["CCS", "2D", "Color Verification", "CTS", "IR", "TDI"]
 
 
 def pill_for(it):
@@ -123,6 +126,7 @@ def pill_for(it):
             return "out", f"Not at calibration conditions · {'cool' if head['delta_c'] > 0 else 'heat'} {f_t(abs(head['delta_c']))} °C"
         return "out", "Not at calibration conditions"
     return "wait", {"pending": "Waiting for temperature log", "stale_live": "Live reading is stale",
+                    "no_temp_source": "No temperature source for this channel yet",
                     "no_live": "No live data", "never_run": "Calibration file not found"}[st]
 
 
@@ -201,10 +205,12 @@ class FamilyTile(tk.Frame):
         other = n - same - out
         set_text(self.name, kind)
         set_text(self.count, f"{n} lens{'es' if n != 1 else ''}" + (f"  (+{n_hidden} hidden)" if n_hidden else ""))
-        parts = [f"{same}/{n} at calibration conditions"] if n else ["all lenses hidden"]
+        no_src = n > 0 and all(i["status"] == "no_temp_source" for i in items)
+        parts = (["no temperature source yet"] if no_src else
+                 [f"{same}/{n} at calibration conditions"] if n else ["all lenses hidden"])
         if out:
             parts.append(f"{out} not")
-        if other:
+        if other and not no_src:
             parts.append(f"{other} pending / no data")
         set_text(self.summary, camera + "\n" + " · ".join(parts))
         dot = MUTED if n == 0 else GREEN if same == n else "#2c6791" if out else MUTED
@@ -378,9 +384,14 @@ class App:
         side = tk.Frame(body, bg=BG, width=330)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-        tk.Label(side, text="CALIBRATION FAMILIES", font=F["small_b"], fg=MUTED, bg=BG, anchor="w").pack(fill="x", pady=(0, 8))
-        self.side_list = tk.Frame(side, bg=BG)
-        self.side_list.pack(fill="both", expand=True)
+        tk.Label(side, text="CHANNELS", font=F["small_b"], fg=MUTED, bg=BG, anchor="w").pack(fill="x", pady=(0, 8))
+        self.side_canvas = tk.Canvas(side, bg=BG, highlightthickness=0)
+        self.side_canvas.pack(fill="both", expand=True)
+        self.side_list = tk.Frame(self.side_canvas, bg=BG)
+        self._side_win = self.side_canvas.create_window(0, 0, window=self.side_list, anchor="nw")
+        self.side_list.bind("<Configure>", lambda e: self.side_canvas.configure(scrollregion=self.side_canvas.bbox("all")))
+        self.side_canvas.bind("<Configure>", lambda e: self.side_canvas.itemconfigure(self._side_win, width=e.width))
+        self.section_lbls = []
 
         main = tk.Frame(body, bg=BG)
         main.pack(side="left", fill="both", expand=True, padx=(24, 0))
@@ -406,7 +417,7 @@ class App:
         self._list_win = self.canvas.create_window(0, 0, window=self.list, anchor="nw")
         self.list.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self._list_win, width=e.width - 12))
-        self.root.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-e.delta / 120), "units"))
+        self.root.bind_all("<MouseWheel>", self._on_wheel)
 
         foot = tk.Frame(self.root, bg=BG, padx=32, pady=12)
         foot.pack(fill="x")
@@ -414,6 +425,16 @@ class App:
         self.store_lbl.pack(side="left")
         self.time_lbl = tk.Label(foot, text="", font=F["small"], fg=MUTED, bg=BG, anchor="e")
         self.time_lbl.pack(side="right")
+
+    def _on_wheel(self, e):
+        w = self.root.winfo_containing(e.x_root, e.y_root)
+        target = self.canvas
+        while w is not None:
+            if w is self.side_canvas:
+                target = self.side_canvas
+                break
+            w = getattr(w, "master", None)
+        target.yview_scroll(int(-e.delta / 120), "units")
 
     # data --------------------------------------------------------------
     def _tick(self):
@@ -481,14 +502,27 @@ class App:
         self._render_banners()
 
         groups = self.groups()
-        if list(groups) != list(self.tiles):
-            for t in self.tiles.values():
+        if set(groups) != set(self.tiles):          # order differs on purpose (channel order)
+            for t in (*self.tiles.values(), *self.section_lbls):
                 t.destroy()
-            self.tiles = OrderedDict((k, FamilyTile(self.side_list, self, k, F)) for k in groups)
-            for t in self.tiles.values():
-                t.pack(fill="x", pady=(0, 10))
+            self.tiles, self.section_lbls = OrderedDict(), []
+            # One section per machine channel, known channels first in fixed order.
+            by_ch = OrderedDict()
+            for k, its in groups.items():
+                by_ch.setdefault(its[0]["group"], []).append(k)
+            order = sorted(by_ch, key=lambda g: (CHANNEL_ORDER.index(g) if g in CHANNEL_ORDER else 99, g))
+            for g in order:
+                lbl = tk.Label(self.side_list, text=g, font=F["h"], fg=HL, bg=BG, anchor="w")
+                lbl.pack(fill="x", pady=(6, 6))
+                self.section_lbls.append(lbl)
+                for k in by_ch[g]:
+                    t = FamilyTile(self.side_list, self, k, F)
+                    t.pack(fill="x", pady=(0, 8))
+                    self.tiles[k] = t
         if self.selected not in groups:
-            self.selected = next(iter(groups), None)
+            # Prefer the first family that has temperature data.
+            with_temp = [k for k in self.tiles if any(i["channels"] for i in groups[k])]
+            self.selected = (with_temp or list(self.tiles) or [None])[0]
         hidden = {it["key"] for it in st["items"] if self.is_hidden(it)}
         for k, all_items in groups.items():
             vis = [i for i in all_items if i["key"] not in hidden]
@@ -518,10 +552,12 @@ class App:
             set_text(self.show_hidden_btn, f"Show hidden ({n_hid})", state="normal" if n_hid else "disabled")
 
         if all_items:
-            set_text(self.fam_title, f"{all_items[0]['kind']}  ·  {all_items[0]['camera']}")
+            set_text(self.fam_title, f"{all_items[0]['group']}  ·  {all_items[0]['kind']}  ·  {all_items[0]['camera']}")
             same = sum(1 for i in vis if i["status"] == "in_band")
             if not vis:
                 set_text(self.fam_summary, "All lenses in this family are hidden", fg=MUTED)
+            elif all(i["status"] == "no_temp_source" for i in vis):
+                set_text(self.fam_summary, "No temperature source for this channel yet", fg=MUTED)
             elif same == len(vis):
                 set_text(self.fam_summary, f"All {len(vis)} lenses: {SAME}", fg=HL)
             else:
@@ -541,14 +577,16 @@ class App:
         sim = lambda k: st["sources"].get(k) == "mock"  # noqa: E731
         cal_err = st["errors"].get("calibrations")
         tmp_err = st["errors"].get("ACQ log") or st["errors"].get("live")
-        live_txt = " · ".join(f"{k} {f_t(v['value_c'])} °C" for k, v in st["live"].items()) or "-"
+        order = list(self.cfg.get("channels", []))
+        live_items = sorted(st["live"].items(), key=lambda kv: (order.index(kv[0]) if kv[0] in order else 99, kv[0]))
+        live_txt = " · ".join(f"{k} {f_t(v['value_c'])} °C" for k, v in live_items) or "-"
         chips = [
             (f"Tolerance ±{f_t(st['tolerance_c'])} °C", None),
             ("Calibration files" + (" (sim)" if sim("calibrations") else ""),
              "err" if cal_err else "sim" if sim("calibrations") else "ok"),
             ("ACQ log" + (" (sim)" if sim("temperature") else ""),
              "err" if tmp_err else "sim" if sim("temperature") else "ok"),
-            ("Live: " + live_txt, None),
+            ("CTS live: " + live_txt, None),
         ]
         kinds = [k for _, k in chips]
         if kinds != self._chip_sig:          # structure changed: build once

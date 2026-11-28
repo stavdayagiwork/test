@@ -75,3 +75,4 @@ class CalibrationDef:
     lens: str = ""
     kind: str = ""
     machine: str = ""
+    group: str = ""             # machine channel, e.g. "CTS", "2D", "IR" (from the camera folder)

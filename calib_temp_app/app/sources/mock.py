@@ -23,20 +23,25 @@ def _temp(channel: str, t: datetime) -> float:
 
 
 class MockEventSource(EventSource):
-    # (family, lens, age in hours). The second family only demonstrates grouping.
-    CALS = [("MicronToRow", "x2.5", 50), ("MicronToRow", "x4.9", 75), ("MicronToRow", "x10", 140),
-            ("MicronToRow", "x20", 0.005), ("MicronToRow", "x50", 330),
-            ("SimFamilyB", "x4.9", 30), ("SimFamilyB", "x10", 260)]
+    # (camera folder, family, lens, age in hours). The 2D entries only demonstrate
+    # a second channel without a temperature source.
+    CALS = [("CTS_GEN_9", "MicronToRow", "x2.5", 50), ("CTS_GEN_9", "MicronToRow", "x4.9", 75),
+            ("CTS_GEN_9", "MicronToRow", "x10", 140), ("CTS_GEN_9", "MicronToRow", "x20", 0.005),
+            ("CTS_GEN_9", "MicronToRow", "x50", 330),
+            ("CTS_GEN_9", "Intensity Matching", "x4.9", 30), ("CTS_GEN_9", "Intensity Matching", "x10", 260),
+            ("2D_SIM", "SimFamily", "x4.9", 12)]
 
     def __init__(self, channels: List[str]):
         now = _now().replace(microsecond=0)
         self.defs = []
         self.times = {}
-        for kind, lens, age in self.CALS:
-            d = CalibrationDef(key=f"SIM/CTS_GEN_9/{lens}/{kind}", label=f"{lens} · {kind}",
-                               camera="CTS_GEN_9", channels=tuple(channels),
-                               path=f"mock://Calibration/{lens}/{kind}/file.csv",
-                               lens=lens, kind=kind, machine="SIM")
+        from .falcon import channel_of
+        for camera, kind, lens, age in self.CALS:
+            group = channel_of(camera)
+            d = CalibrationDef(key=f"SIM/{camera}/{lens}/{kind}", label=f"{lens} · {kind}",
+                               camera=camera, channels=tuple(channels) if group == "CTS" else (),
+                               path=f"mock://{camera}/Calibration/{lens}/{kind}/file",
+                               lens=lens, kind=kind, machine="SIM", group=group)
             self.defs.append(d)
             self.times[d.key] = now - timedelta(hours=age)
 

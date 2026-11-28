@@ -24,11 +24,14 @@ class StateTests(unittest.TestCase):
         sc.scan_once()
         live.poll_once()
         st = build_state(cfg, store, sc, live)
-        self.assertEqual(len(st["items"]), 7)
-        self.assertEqual(sorted({i["kind"] for i in st["items"]}), ["MicronToRow", "SimFamilyB"])
+        self.assertEqual(len(st["items"]), 8)
+        self.assertEqual(sorted({i["group"] for i in st["items"]}), ["2D", "CTS"])
         for it in st["items"]:
-            self.assertEqual([c["channel"] for c in it["channels"]], ["Master", "Slave"])
-            self.assertIn(it["status"], {"in_band", "out_band", "pending", "stale_live", "no_live", "never_run"})
+            expected = ["Master", "Slave"] if it["group"] == "CTS" else []
+            self.assertEqual([c["channel"] for c in it["channels"]], expected)
+            if it["group"] == "2D":
+                self.assertEqual(it["status"], "no_temp_source")
+            self.assertIn(it["status"], {"in_band", "out_band", "pending", "stale_live", "no_live", "never_run", "no_temp_source"})
             for c in it["channels"]:
                 if c["record"] and c["live_c"] is not None:
                     self.assertAlmostEqual(c["delta_c"], c["live_c"] - c["record"]["temp_c"])

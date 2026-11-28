@@ -86,6 +86,30 @@ class LogTests(unittest.TestCase):
         self.assertEqual(self.reader.day(date(2020, 1, 1)), [])
 
 
+class ChannelTests(unittest.TestCase):
+    def test_channel_from_camera_folder(self):
+        from app.sources.falcon import channel_of
+        self.assertEqual(channel_of("CTS_GEN_9"), "CTS")
+        self.assertEqual(channel_of("2D_Cam"), "2D")
+        self.assertEqual(channel_of("ColorVerification"), "Color Verification")
+        self.assertEqual(channel_of("IR_GEN_2"), "IR")
+        self.assertEqual(channel_of("TDI"), "TDI")
+        self.assertEqual(channel_of("CCS_1"), "CCS")
+        self.assertEqual(channel_of("Weird"), "Weird")
+
+    def test_all_cameras_discovered_temp_only_for_cts(self):
+        os.environ["COMPUTERNAME"] = "M1"
+        root = tempfile.mkdtemp()
+        for cam, rel in (("CTS_GEN_9", ("MicronToRow", "Local_Um2RowPair.csv")), ("IR_GEN_2", ("MicronToRow", "Local_Um2RowPair.csv"))):
+            d = os.path.join(root, "M1", "Cameras", cam, "Calibration", "x4.9", rel[0])
+            os.makedirs(d)
+            open(os.path.join(d, rel[1]), "w").close()
+        # old config with camera fixed to CTS_GEN_9 must not hide other channels
+        src = CalibFileEventSource({"root": root, "camera": "CTS_GEN_9"}, {"CTS": ["Master", "Slave"]})
+        defs = src.discover()
+        self.assertEqual([(d.group, d.channels) for d in defs], [("CTS", ("Master", "Slave")), ("IR", ())])
+
+
 class DiscoveryTests(unittest.TestCase):
     def setUp(self):
         self._env = os.environ.get("COMPUTERNAME")

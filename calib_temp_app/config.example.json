@@ -7,6 +7,7 @@
   "match_window_s": 300,
   "give_up_after_h": 24,
   "channels": ["Master", "Slave"],
+  "temperature_channels": {"CTS": ["Master", "Slave"]},
   "http_host": "127.0.0.1",
   "http_port": 8765,
 
@@ -15,7 +16,7 @@
       "type": "falcon",
       "root": "C:\\Falcon\\Data\\Machine",
       "machine": "auto",
-      "camera": "CTS_GEN_9",
+      "camera_filter": "*",
       "files": [
         {"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"},
         {"name": "Line Deformation", "relative": "CameraMatching\\CameraMatching_Master.csv"},

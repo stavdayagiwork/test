@@ -7,7 +7,8 @@ from .scanner import LivePoller, Scanner
 from .store import RecordStore
 
 # Worst first: drives the card's overall status.
-_RANK = {"out_band": 0, "pending": 1, "stale_live": 2, "no_live": 3, "in_band": 4, "never_run": 5}
+_RANK = {"out_band": 0, "pending": 1, "stale_live": 2, "no_live": 3, "in_band": 4, "no_temp_source": 5,
+         "never_run": 6}
 
 
 def _channel_state(cfg, store, cal, ch, live_vals, pend_map, now):
@@ -43,11 +44,12 @@ def build_state(cfg: dict, store: RecordStore, scanner: Scanner, live: LivePolle
     items = []
     for cal in sc["defs"]:
         chans = [_channel_state(cfg, store, cal, ch, lv["values"], sc["pending"], now) for ch in cal.channels]
-        worst = min(chans, key=lambda c: _RANK[c["status"]])
+        worst = min(chans, key=lambda c: _RANK[c["status"]]) if chans else {"status": "no_temp_source"}
         with_delta = [c for c in chans if c["delta_c"] is not None]
         head = max(with_delta, key=lambda c: abs(c["delta_c"])) if with_delta else None
         items.append({
             "key": cal.key, "label": cal.label, "camera": cal.camera, "lens": cal.lens,
+            "group": cal.group or cal.camera,
             "kind": cal.kind, "machine": cal.machine, "path": cal.path,
             "last_event": sc["last_events"].get(cal.key),
             "status": worst["status"], "headline": head["channel"] if head else None,

@@ -34,6 +34,10 @@ Desktop app for the machines: for each calibration, find when it last ran and th
 - Tests: `python -m unittest discover -s calib_temp_app/tests` (25 tests).
 - EXE: `build.bat` locally, or the GitHub Actions workflow `.github/workflows/build-calib-exe.yml`. The workflow builds, self-tests and commits `CalibTemp/CalibTemp.exe` and `ci-screens/` to the branch.
 
+## Machine channels (top-level grouping)
+CCS, 2D, Color Verification, CTS, IR, TDI. Each camera folder under `Cameras\` maps to a channel by its name (`channel_of` in falcon.py; `CTS_GEN_9` maps to CTS). The UI hierarchy is channel, then family, then lens.
+The temperature source is known only for CTS (Master/Slave, ACQ log): config `temperature_channels`. The other channels show "No temperature source for this channel yet" until the owner says where their temperature comes from.
+
 ## UI features
 - Hide lens: a per-row Hide button, persisted in `data\ui_prefs.json`. The hide is tied to the lens's last calibration time, so the lens reappears automatically after a recalibration. The family header has a "Show hidden (N)" toggle.
 

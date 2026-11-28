@@ -79,15 +79,36 @@ def merged_families(cfg: dict) -> List[dict]:
         out[f["name"]] = f
     return list(out.values())
 
+# Machine channels, in display order: (token in camera folder name, display name).
+CHANNELS = [("CCS", "CCS"), ("2D", "2D"), ("COLOR", "Color Verification"), ("CTS", "CTS"),
+            ("IR", "IR"), ("TDI", "TDI")]
+CHANNEL_ORDER = [name for _, name in CHANNELS]
+
+
+def channel_of(camera_folder: str) -> str:
+    """CTS_GEN_9 -> CTS, 2D_Cam -> 2D, ColorVerification -> Color Verification.
+    Unknown folders keep their own name."""
+    up = camera_folder.upper()
+    tokens = re.split(r"[_\-\s.]+", up)
+    for key, name in CHANNELS:
+        if up.startswith(key) or key in tokens:
+            return name
+    return camera_folder
+
+
 class CalibFileEventSource(EventSource):
     name = "calibrations"
 
-    def __init__(self, cfg: dict, channels: List[str]):
+    def __init__(self, cfg: dict, temp_channels: Dict[str, List[str]]):
         self.root = cfg["root"]
         self.machine = cfg.get("machine", "auto")
-        self.camera = cfg.get("camera", "*")
+        # All camera folders by default. The old key "camera" is ignored on purpose:
+        # configs created before channels existed had it fixed to CTS_GEN_9.
+        self.camera = cfg.get("camera_filter", "*")
         self.files = merged_families(cfg)
-        self.channels = tuple(channels)
+        if isinstance(temp_channels, (list, tuple)):      # legacy: channels of the CTS log
+            temp_channels = {"CTS": list(temp_channels)}
+        self.temp_channels = {k: tuple(v) for k, v in temp_channels.items()}
         self.machines_found: List[str] = []
 
     def resolve_machine(self) -> str:
@@ -127,16 +148,17 @@ class CalibFileEventSource(EventSource):
                 camera = parts[-n_rel - 3]
                 machine = parts[-n_rel - 5]
                 machines.add(machine)
+                group = channel_of(camera)
                 out.append(CalibrationDef(
                     key=f"{machine}/{camera}/{lens}/{spec['name']}",
                     label=f"{lens} · {spec['name']}",
-                    camera=camera, channels=self.channels, path=p,
-                    lens=lens, kind=spec["name"], machine=machine,
+                    camera=camera, channels=self.temp_channels.get(group, ()), path=p,
+                    lens=lens, kind=spec["name"], machine=machine, group=group,
                 ))
         self.machines_found = sorted(machines)
         if len(machines) > 1:
             log.warning("several machine folders match: %s", self.machines_found)
-        return sorted(out, key=lambda d: (d.machine, d.camera, _lens_sort(d.lens), d.kind))
+        return sorted(out, key=lambda d: (_group_sort(d.group), d.camera, d.kind, _lens_sort(d.lens)))
 
     def last_event(self, cal: CalibrationDef) -> Optional[CalibrationEvent]:
         try:
@@ -152,6 +174,10 @@ class CalibFileEventSource(EventSource):
 def computer_name() -> str:
     import socket
     return os.environ.get("COMPUTERNAME") or socket.gethostname().split(".")[0]
+
+
+def _group_sort(g: str) -> Tuple[int, str]:
+    return (CHANNEL_ORDER.index(g) if g in CHANNEL_ORDER else len(CHANNEL_ORDER), g)
 
 
 def _lens_sort(lens: str) -> Tuple[float, str]:
