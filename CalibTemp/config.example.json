@@ -14,7 +14,7 @@
     "calibrations": {
       "type": "falcon",
       "root": "C:\\Falcon\\Data\\Machine",
-      "machine": "*",
+      "machine": "auto",
       "camera": "CTS_GEN_9",
       "files": [
         {"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"},
