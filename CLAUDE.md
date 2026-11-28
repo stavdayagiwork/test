@@ -8,6 +8,7 @@ Desktop app for the machines: for each calibration, find when it last ran and th
 ## Real data sources (given by the owner)
 - Calibration file, one per lens:
   `C:\Falcon\Data\Machine\<machine e.g. Hawk_109143>\Cameras\CTS_GEN_9\Calibration\<lens e.g. x4.9>\MicronToRow\Local_Um2RowPair.csv`
+  `<machine>` is this computer's name (COMPUTERNAME), matched case-insensitively. Config `machine: auto` (or `*`); any other value overrides it.
   The calibration time is the file's mtime. Lenses are discovered by glob.
 - Camera temperature: ACQ PC, daily log `\\10.0.10.1\c$\Bis\errorlog\CtsGrabServer_YYYY_MM_DD.net` (the date changes daily).
   Line format: `2026-11-17 13:07:27,315 [02272:   25] INFO  CtsGrabberCLI::Radient(Slave )::Info(0) - DeviceTemperature: 57`

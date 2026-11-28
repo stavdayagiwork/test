@@ -83,20 +83,42 @@ class CalibFileEventSource(EventSource):
 
     def __init__(self, cfg: dict, channels: List[str]):
         self.root = cfg["root"]
-        self.machine = cfg.get("machine", "*")
+        self.machine = cfg.get("machine", "auto")
         self.camera = cfg.get("camera", "*")
         self.files = merged_families(cfg)
         self.channels = tuple(channels)
         self.machines_found: List[str] = []
 
+    def resolve_machine(self) -> str:
+        """Folder under root for this machine.
+
+        "auto" (default) and "*" mean: the folder named like this computer
+        (COMPUTERNAME), matched case-insensitively because Windows reports the
+        name in upper case. Any other value is used as given.
+        """
+        if self.machine not in ("auto", "*", ""):
+            return self.machine
+        name = computer_name()
+        try:
+            dirs = [d for d in os.listdir(self.root) if os.path.isdir(os.path.join(self.root, d))]
+        except OSError as e:
+            raise SourceError(f"cannot list {self.root}: {e}")
+        for d in dirs:
+            if d.lower() == name.lower():
+                return d
+        raise SourceError(f"no folder for this computer ({name}) under {self.root}. "
+                          f"Found: {', '.join(sorted(dirs)) or 'none'}. "
+                          f"Set sources.calibrations.machine in config.json to override.")
+
     def discover(self) -> List[CalibrationDef]:
         if not os.path.isdir(self.root):
             raise SourceError(f"calibration root not found: {self.root}")
+        machine_dir = self.resolve_machine()
         out: List[CalibrationDef] = []
         machines = set()
         for spec in self.files:
             rel = spec["relative"].replace("\\", "/")
-            pattern = os.path.join(self.root, self.machine, "Cameras", self.camera, "Calibration", "*", *rel.split("/"))
+            pattern = os.path.join(self.root, glob.escape(machine_dir), "Cameras", self.camera, "Calibration", "*", *rel.split("/"))
             for p in glob.glob(pattern):
                 parts = os.path.normpath(p).split(os.sep)
                 n_rel = len(rel.split("/"))
@@ -124,6 +146,11 @@ class CalibFileEventSource(EventSource):
             raise SourceError(f"cannot read {cal.path}: {e}")
         t = datetime.fromtimestamp(ts).astimezone().replace(microsecond=0)
         return CalibrationEvent(cal.key, t, cal.path)
+
+
+def computer_name() -> str:
+    import socket
+    return os.environ.get("COMPUTERNAME") or socket.gethostname().split(".")[0]
 
 
 def _lens_sort(lens: str) -> Tuple[float, str]:

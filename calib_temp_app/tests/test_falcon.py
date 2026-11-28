@@ -87,6 +87,47 @@ class LogTests(unittest.TestCase):
 
 
 class DiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        self._env = os.environ.get("COMPUTERNAME")
+        os.environ["COMPUTERNAME"] = "HAWK_109143"   # Windows reports upper case
+
+    def tearDown(self):
+        if self._env is None:
+            os.environ.pop("COMPUTERNAME", None)
+        else:
+            os.environ["COMPUTERNAME"] = self._env
+
+    def test_uses_computer_name_folder_case_insensitive_and_ignores_others(self):
+        root = tempfile.mkdtemp()
+        for m in ("Hawk_109143", "Hawk_000001"):
+            d = os.path.join(root, m, "Cameras", "CTS_GEN_9", "Calibration", "x4.9", "MicronToRow")
+            os.makedirs(d)
+            open(os.path.join(d, "Local_Um2RowPair.csv"), "w").close()
+        src = CalibFileEventSource({"root": root, "camera": "CTS_GEN_9", "machine": "auto"}, ["Master"])
+        defs = src.discover()
+        self.assertEqual({d.machine for d in defs}, {"Hawk_109143"})
+        self.assertEqual(src.machine, "auto")
+
+    def test_old_config_star_means_computer_name(self):
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, "Hawk_109143"))
+        os.makedirs(os.path.join(root, "Other"))
+        src = CalibFileEventSource({"root": root, "machine": "*"}, ["Master"])
+        self.assertEqual(src.resolve_machine(), "Hawk_109143")
+
+    def test_no_folder_for_computer_is_clear_error(self):
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, "Hawk_000001"))
+        src = CalibFileEventSource({"root": root}, ["Master"])
+        with self.assertRaises(SourceError) as cm:
+            src.discover()
+        self.assertIn("HAWK_109143", str(cm.exception))
+        self.assertIn("Hawk_000001", str(cm.exception))
+
+    def test_explicit_machine_overrides(self):
+        src = CalibFileEventSource({"root": "/x", "machine": "Hawk_5"}, ["Master"])
+        self.assertEqual(src.resolve_machine(), "Hawk_5")
+
     def test_finds_lenses_and_uses_mtime(self):
         root = tempfile.mkdtemp()
         paths = {}
