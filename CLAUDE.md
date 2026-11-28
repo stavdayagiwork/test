@@ -12,7 +12,10 @@ Desktop app for the machines: for each calibration, find when it last ran and th
 - Camera temperature: ACQ PC, daily log `\\10.0.10.1\c$\Bis\errorlog\CtsGrabServer_YYYY_MM_DD.net` (the date changes daily).
   Line format: `2026-11-17 13:07:27,315 [02272:   25] INFO  CtsGrabberCLI::Radient(Slave )::Info(0) - DeviceTemperature: 57`
   Channels: Master and Slave. Integer degrees C.
-- More calibration families will be added over time (`sources.calibrations.files` in config).
+- Calibration families (relative to the `<lens>` folder). They are built in via `BUILTIN_FAMILIES` in `app/sources/falcon.py` and merged with the config:
+  - MicronToRow: `MicronToRow\Local_Um2RowPair.csv`
+  - Line Deformation: `CameraMatching\CameraMatching_Master.csv`
+  More families will be added over time: add each one to `BUILTIN_FAMILIES`.
 
 ## Current state (branch ccr-f7cb4079-gfdb79)
 - `calib_temp_app/`: Python 3.8+, standard library only.

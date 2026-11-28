@@ -62,6 +62,22 @@ def _open_text(path: str):
 
 # ---------------------------------------------------------------- events
 
+# Calibration families known to this build, relative to <lens> folder.
+# Merged with sources.calibrations.files from config.json (config wins on the
+# same name), so a new EXE brings new families without editing config.json.
+# Set "use_builtin_families": false in config to use only the config list.
+BUILTIN_FAMILIES = [
+    {"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"},
+    {"name": "Line Deformation", "relative": "CameraMatching\\CameraMatching_Master.csv"},
+]
+
+
+def merged_families(cfg: dict) -> List[dict]:
+    out = {f["name"]: f for f in (BUILTIN_FAMILIES if cfg.get("use_builtin_families", True) else [])}
+    for f in cfg.get("files") or []:
+        out[f["name"]] = f
+    return list(out.values())
+
 class CalibFileEventSource(EventSource):
     name = "calibrations"
 
@@ -69,7 +85,7 @@ class CalibFileEventSource(EventSource):
         self.root = cfg["root"]
         self.machine = cfg.get("machine", "*")
         self.camera = cfg.get("camera", "*")
-        self.files = cfg.get("files") or [{"name": "MicronToRow", "relative": "MicronToRow/Local_Um2RowPair.csv"}]
+        self.files = merged_families(cfg)
         self.channels = tuple(channels)
         self.machines_found: List[str] = []
 

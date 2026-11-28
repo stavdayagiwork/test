@@ -112,6 +112,31 @@ class DiscoveryTests(unittest.TestCase):
         ev = src.last_event(d49)
         self.assertEqual(ev.time.replace(tzinfo=None), datetime(2026, 11, 17, 13, 7, 30))
 
+    def test_two_families_grouped_per_lens(self):
+        root = tempfile.mkdtemp()
+        base = os.path.join(root, "Hawk_109143", "Cameras", "CTS_GEN_9", "Calibration")
+        for lens in ("x4.9", "x10"):
+            os.makedirs(os.path.join(base, lens, "MicronToRow"))
+            open(os.path.join(base, lens, "MicronToRow", "Local_Um2RowPair.csv"), "w").close()
+        os.makedirs(os.path.join(base, "x4.9", "CameraMatching"))
+        open(os.path.join(base, "x4.9", "CameraMatching", "CameraMatching_Master.csv"), "w").close()
+        src = CalibFileEventSource({"root": root, "camera": "CTS_GEN_9", "files": [
+            {"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"},
+            {"name": "Line Deformation", "relative": "CameraMatching\\CameraMatching_Master.csv"}]}, ["Master", "Slave"])
+        defs = src.discover()
+        self.assertEqual(sorted((d.kind, d.lens) for d in defs),
+                         [("Line Deformation", "x4.9"), ("MicronToRow", "x10"), ("MicronToRow", "x4.9")])
+        ld = next(d for d in defs if d.kind == "Line Deformation")
+        self.assertEqual(ld.key, "Hawk_109143/CTS_GEN_9/x4.9/Line Deformation")
+        self.assertTrue(ld.path.endswith("CameraMatching_Master.csv"))
+
+    def test_builtin_families_merge_with_old_config(self):
+        from app.sources.falcon import merged_families
+        old_cfg = {"files": [{"name": "MicronToRow", "relative": "MicronToRow\\Local_Um2RowPair.csv"}]}
+        self.assertEqual([f["name"] for f in merged_families(old_cfg)], ["MicronToRow", "Line Deformation"])
+        only = {"use_builtin_families": False, "files": [{"name": "X", "relative": "a\\b.csv"}]}
+        self.assertEqual([f["name"] for f in merged_families(only)], ["X"])
+
     def test_missing_root_is_source_error(self):
         src = CalibFileEventSource({"root": "/nonexistent/x"}, ["Master"])
         with self.assertRaises(SourceError):
