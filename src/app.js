@@ -106,6 +106,7 @@ $('#search').addEventListener('input', (e) => { state.query = e.target.value; re
 
 render();
 
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+// Not inside an embedding frame (e.g. the claude.ai viewer refuses service workers).
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && window.top === window) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

@@ -4,8 +4,17 @@ Mark where it hurts on a muscle map. The app shows possible referred-pain
 sources elsewhere in the body, the nerve and spinal roots involved, and
 release / strengthening actions. Every item carries an evidence grade.
 
-Status: v0.1 prototype. Medical content is SEED DATA pending verification
-against the reference books. It is not for clinical use.
+Status: v0.2 prototype. It is not for clinical use.
+
+Data provenance:
+- Innervation, spinal roots, exercise names and "when chronically tight" signs
+  for all 25 muscles come from Jarmey, *The Concise Book of Muscles*, 4th ed.
+  (2018), with page numbers. Only facts and exercise names are stored. No book
+  text or illustrations are stored, and the book file is not in this repo.
+- Referred-pain patterns (src/data/referrals.js) are still SEED DATA graded
+  "low evidence". The Concise Book of Muscles has no referral maps. These need
+  Travell & Simons.
+- The book gives no dosage, so the app shows none.
 
 ## Run
 
@@ -52,6 +61,5 @@ change.
 1. Replace the hand-drawn paths with front/back views generated from Human Atlas
    (BodyParts3D). This needs network access to GitHub, and the data license must
    be confirmed first (CC BY vs CC BY-SA).
-2. Enter verified data from Travell & Simons (referrals) and MRC / Netter
-   (innervation), with page references.
+2. Enter verified referral patterns from Travell & Simons, with page references.
 3. Nerve layer (nerve pathways and dermatomes) as a separate overlay.
