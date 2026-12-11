@@ -3,6 +3,21 @@ const { spawn } = require('child_process');
 const path = require('path');
 const { chromium } = require('playwright');
 
+// Tap a point that truly belongs to the region (bbox centre can fall on a neighbour with real anatomy).
+async function tap(page, sel) {
+  const pt = await page.evaluate((sel) => {
+    const el = document.querySelector(sel); if (!el) return null;
+    const b = el.getBoundingClientRect();
+    for (let i = 1; i < 24; i++) for (let j = 1; j < 24; j++) {
+      const x = b.left + b.width * i / 24, y = b.top + b.height * j / 24;
+      if (document.elementFromPoint(x, y) === el) return { x, y };
+    }
+    return null;
+  }, sel);
+  if (!pt) throw new Error('no tappable point for ' + sel);
+  await page.mouse.click(pt.x, pt.y);
+}
+
 const ROOT = path.join(__dirname, '..');
 const OUT = process.env.SHOTS || path.join(ROOT, 'tests', 'shots');
 const PORT = 4173;
@@ -24,14 +39,14 @@ const PORT = 4173;
     await page.screenshot({ path: `${OUT}/1-start.png`, fullPage: true });
 
     // Mark pain at the patient's right temple (front view).
-    await page.click('#figure .region[data-id="temple"][data-side="R"]');
+    await tap(page, '#figure .region[data-id="temple"][data-side="R"]');
     check(await page.isVisible('text=מקורות אפשריים לכאב כאן'), 'sheet lists possible sources for temple');
     check(await page.locator('.region.is-pain[data-id="temple"][data-side="R"]').count() === 1, 'temple R marked as pain');
     check(await page.locator('.region.is-source[data-id="trap-upper"][data-side="R"]').count() === 1, 'trap-upper R highlighted as source');
     await page.screenshot({ path: `${OUT}/2-temple.png`, fullPage: true });
 
     // Cross-view flow: front-shoulder (deltoid R) -> infraspinatus on the back.
-    await page.click('#figure .region[data-id="deltoid"][data-side="R"]');
+    await tap(page, '#figure .region[data-id="deltoid"][data-side="R"]');
     await page.click('button[data-action="show-source"][data-id="infraspinatus"]');
     check(await page.getAttribute('button[data-view="back"]', 'aria-pressed') === 'true', 'switched to back view');
     check(await page.locator('.region.is-focus[data-id="infraspinatus"][data-side="R"]').count() === 1, 'infraspinatus R focused on back');
@@ -42,7 +57,7 @@ const PORT = 4173;
 
     // Pain region not drawn in the source's view: the pain reference must stay visible.
     await page.click('button[data-view="front"]');
-    await page.click('#figure .region[data-id="biceps"][data-side="R"]');
+    await tap(page, '#figure .region[data-id="biceps"][data-side="R"]');
     await page.click('button[data-action="show-source"][data-id="infraspinatus"]');
     check(await page.getAttribute('button[data-view="back"]', 'aria-pressed') === 'true', 'biceps -> infraspinatus switches to back');
     check(await page.isVisible('#pain-ref >> text=דו-ראשי'), 'pain reference visible when pain region is not drawn');
