@@ -1,0 +1,12 @@
+{
+  "name": "pain-map",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Pain map PWA: mark where it hurts, see possible referral sources, innervation and self-care actions.",
+  "scripts": {
+    "start": "python3 -m http.server 4173",
+    "test": "node --test tests/*.test.js",
+    "smoke": "node tests/smoke.cjs"
+  }
+}

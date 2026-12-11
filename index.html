@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F7C80">
+<title>מפת כאב</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <p class="eyebrow">סמן את מקום הכאב</p>
+      <h1>מפת כאב</h1>
+    </div>
+    <div class="toggle" role="group" aria-label="מבט">
+      <button data-view="front" aria-pressed="true">קדמי</button>
+      <button data-view="back" aria-pressed="false">אחורי</button>
+    </div>
+  </header>
+
+  <div class="search">
+    <label for="search">חיפוש שריר או אזור</label>
+    <input id="search" type="search" placeholder="למשל: טרפזיוס, רקה, deltoid" autocomplete="off">
+    <ul id="results" class="results" aria-live="polite"></ul>
+  </div>
+
+  <p id="view-hint" class="hint"></p>
+  <div id="figure" class="figure-wrap"></div>
+
+  <section id="sheet" class="sheet" aria-live="polite"></section>
+
+  <footer class="redflag" role="note">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"/><path d="M12 10 V14"/><path d="M12 17.5 V17.6"/></svg>
+    <span>המידע אינו אבחנה. כאב פתאומי וחזק, חולשה, נימול, חום, ירידה במשקל, כאב לילי או שינוי בשליטה על סוגרים - פנה לרופא מיד.</span>
+  </footer>
+</div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
