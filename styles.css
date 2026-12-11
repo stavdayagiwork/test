@@ -26,7 +26,9 @@ h1 { margin: 0; font-size: 22px; }
 .hint { margin: 6px 16px 0; font-size: 12px; color: var(--muted); }
 .figure-wrap { display: flex; justify-content: center; padding: 4px 0; }
 /* Height-capped so the detail sheet's header stays above the fold on a phone. */
-.figure { height: min(50vh, 440px); width: auto; max-width: 92vw; direction: ltr; touch-action: manipulation; }
+.pain-ref { margin: 6px 16px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #FFF0E6; color: var(--pain-ink); border: 1px solid #F8C9A8; border-radius: 12px; padding: 4px 4px 4px 4px; padding-inline-start: 12px; font-size: 13px; }
+.pain-ref[hidden] { display: none; }
+.figure { aspect-ratio: 212 / 412; height: min(50vh, 440px); width: auto; max-width: 92vw; direction: ltr; touch-action: manipulation; }
 .figure .skin { fill: var(--skin); stroke: var(--skin-line); stroke-width: 1; }
 .side-tag { font-size: 11px; fill: var(--muted); }
 

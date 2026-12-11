@@ -3,7 +3,7 @@ import { VIEWS } from './geometry/index.js';
 import { CATALOG } from './data/catalog.js';
 import { renderBody } from './ui/body.js';
 import { renderSheet } from './ui/sheet.js';
-import { SIDE_HE, pickView, sourcesFor, searchRegions, sidesFor } from './logic.js';
+import { SIDE_HE, pickView, sourcesFor, searchRegions, sidesFor, hasRegion } from './logic.js';
 
 const NEARBY_PX = 14;
 
@@ -29,7 +29,25 @@ function mark(id, side, nearby = []) {
 }
 
 function render() {
+  // Remember keyboard focus on a region: re-rendering replaces the nodes.
+  const f = document.activeElement?.closest?.('#figure .region');
+  const keep = f ? `#figure .region[data-id="${f.dataset.id}"][data-side="${f.dataset.side}"]` : null;
+
   $('#figure').innerHTML = renderBody(VIEWS[state.view], state);
+  if (keep) $(keep)?.focus();
+
+  // The pain mark must stay visible when the current view does not draw it
+  // (e.g. biceps pain while showing infraspinatus on the back).
+  const ref = $('#pain-ref');
+  const p = state.pain;
+  if (p && !hasRegion(state.view, p.id, p.side)) {
+    const back = pickView(p.id, state.view);
+    ref.innerHTML = `<span>הכאב שסימנת: <b>${CATALOG[p.id].he} ${SIDE_HE[p.side]}</b> (מבט ${back === 'front' ? 'קדמי' : 'אחורי'})</span><button class="chip" data-view="${back}">חזור לכאב</button>`;
+    ref.hidden = false;
+  } else {
+    ref.hidden = true;
+    ref.innerHTML = '';
+  }
   $('#sheet').innerHTML = renderSheet(state);
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
   $('#view-hint').textContent = state.view === 'front'

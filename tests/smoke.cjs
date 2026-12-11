@@ -40,14 +40,26 @@ const PORT = 4173;
     check(box.x > fig.x + fig.width / 2, 'right-side source is on screen right in back view');
     await page.screenshot({ path: `${OUT}/3-source-back.png`, fullPage: true });
 
+    // Pain region not drawn in the source's view: the pain reference must stay visible.
+    await page.click('button[data-view="front"]');
+    await page.click('#figure .region[data-id="biceps"][data-side="R"]');
+    await page.click('button[data-action="show-source"][data-id="infraspinatus"]');
+    check(await page.getAttribute('button[data-view="back"]', 'aria-pressed') === 'true', 'biceps -> infraspinatus switches to back');
+    check(await page.isVisible('#pain-ref >> text=דו-ראשי'), 'pain reference visible when pain region is not drawn');
+    await page.screenshot({ path: `${OUT}/4-pain-ref.png` });
+    await page.click('#pain-ref button');
+    check(await page.locator('.region.is-pain[data-id="biceps"][data-side="R"]').count() === 1, 'return to pain restores the mark');
+
     // Search.
     await page.fill('#search', 'deltoid');
     check(await page.locator('#results button').count() === 2, 'search returns both sides');
 
-    // Keyboard access.
+    // Keyboard access (gluteus medius is drawn on the back only).
+    await page.click('button[data-view="back"]');
     await page.focus('#figure .region[data-id="gluteus-medius"][data-side="L"]');
     await page.keyboard.press('Enter');
     check(await page.isVisible('text=Superior gluteal'), 'keyboard Enter marks a region');
+    check(await page.evaluate(() => document.activeElement?.dataset?.id) === 'gluteus-medius', 'keyboard focus kept after re-render');
 
     check(errors.length === 0, `no console errors ${errors.join(' | ')}`);
   } finally {
