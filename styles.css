@@ -58,6 +58,8 @@ h1 { margin: 0; font-size: 22px; }
 .cite { font-size: 11px !important; color: var(--muted); margin-top: 6px !important; }
 .pending { color: #8A6100; }
 .placeholder { font-size: 11px !important; color: #6B5300; background: #FFF3BF; border-radius: 8px; padding: 3px 8px; margin-top: 8px !important; align-self: flex-start; display: inline-block; }
+.note { font-size: 12px !important; color: var(--muted); margin-top: 6px !important; direction: ltr; text-align: right; }
+.en-inline { display: block; font-size: 11px; color: var(--muted); direction: ltr; text-align: right; }
 .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .actions > div { border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 

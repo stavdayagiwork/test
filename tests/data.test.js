@@ -29,6 +29,7 @@ test('muscles carry innervation, valid evidence and a known source', () => {
     assert.ok(c.nerve && c.roots, `${id} lacks nerve/roots`);
     assert.ok(EVIDENCE[c.evidence], `${id} bad evidence`);
     assert.ok(SOURCES[c.source], `${id} bad source`);
+    assert.match(c.roots, /^[CTLS]\d/, `${id} roots format`);
   }
 });
 
@@ -42,8 +43,28 @@ test('referrals: source is a drawn muscle, zones exist, evidence and source vali
   }
 });
 
-test('actions only for known muscles', () => {
-  for (const id of Object.keys(ACTIONS)) assert.equal(CATALOG[id]?.kind, 'muscle', id);
+test('actions only for known muscles, every exercise has en + he', () => {
+  for (const [id, a] of Object.entries(ACTIONS)) {
+    assert.equal(CATALOG[id]?.kind, 'muscle', id);
+    for (const e of [...a.strengthen, ...a.stretch]) assert.ok(e.en && e.he, `${id}: exercise missing en/he`);
+  }
+});
+
+// A muscle may only be shown as sourced if it names a verified source AND a page.
+test('every muscle is sourced: verified source with a page number, and has exercises', () => {
+  for (const [id, c] of Object.entries(CATALOG)) {
+    if (c.kind !== 'muscle') continue;
+    assert.equal(SOURCES[c.source]?.status, 'verified', `${id}: source not verified`);
+    assert.ok(Number.isInteger(c.page) && c.page > 0, `${id}: missing page`);
+    assert.ok(ACTIONS[id], `${id}: no exercises`);
+  }
+});
+
+// Values checked against the book; guards against regressions to the old seed data.
+test('book corrections are in place', () => {
+  assert.equal(CATALOG['rectus-abdominis'].roots, 'T5-T12');
+  assert.equal(CATALOG['ext-oblique'].roots, 'T5-T12');
+  assert.equal(CATALOG['teres-major'].roots, 'C5-C7');
 });
 
 // Side convention: front view shows patient's RIGHT on screen LEFT; back view on screen RIGHT.

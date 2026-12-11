@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION whenever a cached file changes.
-const VERSION = 'pain-map-v1';
+const VERSION = 'pain-map-v2';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'icon.svg',
   'src/app.js', 'src/logic.js',
