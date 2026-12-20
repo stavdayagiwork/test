@@ -2098,6 +2098,8 @@
             html += '</tbody>';
             table.innerHTML = html;
             updateCompareScrollHint();
+            // Tailwind מייצר את המחלקות של תוכן דינמי באיחור קל, ולכן מודדים שוב אחרי שהפריסה התייצבה
+            setTimeout(updateCompareScrollHint, 300);
         }
 
         function updateCompareScrollHint() {
