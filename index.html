@@ -245,7 +245,7 @@
                             <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-base shrink-0">1</div>
                             <div>
                                 <h2 class="text-lg font-bold text-slate-900">השלמת ותק לקיבוץ (חובה)</h2>
-                                <p class="text-xs text-slate-500">לפי מפתח 20.16 שנות ותק לזכאות מלאה • שווי שנת ותק: 60,000 ₪</p>
+                                <p class="text-xs text-slate-500">לפי מפתח <span data-const="maxYears">20.16</span> שנות ותק לזכאות מלאה • שווי שנת ותק: <span data-const="pointValue">60,000</span> ₪</p>
                             </div>
                         </div>
                         <div class="text-left shrink-0">
@@ -259,9 +259,9 @@
                                 שנות הוותק המצרפי של התא המשפחתי:
                             </label>
                             <div class="flex items-center gap-2">
-                                <input type="number" id="num-seniority" min="0" max="20.16" step="0.1" value="12"
+                                <input type="number" id="num-seniority" min="0" max="20.16" step="0.01" value="12"
                                     class="w-20 text-center font-bold text-slate-900 bg-white border border-slate-300 rounded-xl py-1.5 px-2 text-sm tabular-nums focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                                <span class="text-xs font-medium text-slate-500">מתוך 20.16</span>
+                                <span class="text-xs font-medium text-slate-500">מתוך <span data-const="maxYears">20.16</span></span>
                             </div>
                         </div>
 
@@ -282,7 +282,7 @@
                             </div>
                         </div>
                         <p class="text-[11px] text-slate-600 mt-3 leading-relaxed bg-white/80 rounded-xl p-2.5 border border-slate-200/60">
-                            <strong>שימו לב:</strong> תקרת הזכאות בגין ותק מלא (20.16 שנים כנגד ~1.2 מיליון ₪) <strong>זהה לחלוטין בשכונת השונית ובשכונת הים</strong>. התשלום מכסה את קומת הקרקע בסטנדרט הבסיסי ואת המעטפת בלבד של קומה א' – כל ההפרש בגודל השטח, הגמרים והשדרוגים ממומן מכיס המשפחה.
+                            <strong>שימו לב:</strong> תקרת הזכאות בגין ותק מלא (<span data-const="maxYears">20.16</span> שנים כנגד ~<span data-const="baseHouseMillions">1.2</span> מיליון ₪) <strong>זהה לחלוטין בשכונת השונית ובשכונת הים</strong>. התשלום מכסה את קומת הקרקע בסטנדרט הבסיסי ואת המעטפת בלבד של קומה א' – כל ההפרש בגודל השטח, הגמרים והשדרוגים ממומן מכיס המשפחה.
                         </p>
                     </div>
                 </section>
@@ -578,7 +578,7 @@
                             </div>
                         </div>
                         <p class="text-[11px] text-sky-900/80 leading-relaxed">
-                            נדרשים 25% במזומן מתוך סל 1 כתנאי למשכנתא (ועד 75% במימון המשכנתא).
+                            נדרשים <span data-const="b1Pct">25</span>% במזומן מתוך סל 1 כתנאי למשכנתא (ועד <span data-const="b1LoanPct">75</span>% במימון המשכנתא).
                         </p>
                     </div>
 
@@ -608,7 +608,7 @@
 
                         <div id="b1-shortfall-row" class="hidden rounded-xl p-3 bg-rose-100 border border-rose-300 text-xs text-rose-950 leading-snug">
                             <strong>חסר כסף אפילו למינימום של סל 1:</strong>
-                            חסרים <span id="out-b1-shortfall" class="font-extrabold tabular-nums">0 ₪</span> רק כדי להשלים את 25% ההון העצמי שנדרשים לקבלת המשכנתא (מתווסף להלוואה למטה).
+                            חסרים <span id="out-b1-shortfall" class="font-extrabold tabular-nums">0 ₪</span> רק כדי להשלים את <span data-const="b1Pct">25</span>% ההון העצמי שנדרשים לקבלת המשכנתא (מתווסף להלוואה למטה).
                         </div>
 
                         <div class="flex items-start justify-between gap-2">
@@ -623,7 +623,7 @@
                             <div>
                                 <div id="gap-loan-title" class="text-xs font-bold text-rose-900">הלוואה רגילה וקצרה (פער לסל 2)</div>
                                 <div id="gap-loan-desc" class="text-[11px] text-rose-800/90 mt-0.5">
-                                    סכום ההלוואה: <span id="out-gap-loan" class="font-bold tabular-nums">425,755 ₪</span> (מחושב ל-7 שנים, 7% ריבית)
+                                    סכום ההלוואה: <span id="out-gap-loan" class="font-bold tabular-nums">425,755 ₪</span> (מחושב ל-<span data-const="shortYears">7</span> שנים, <span data-const="shortRate">7</span>% ריבית)
                                 </div>
                             </div>
                             <span id="out-gap-monthly" class="text-sm font-extrabold text-rose-800 tabular-nums shrink-0">6,426 ₪ / חודש</span>
@@ -644,7 +644,7 @@
 
                         <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-xs">
                             <span class="text-slate-500">סך הריבית לבנק (משכנתא+הלוואה):</span>
-                            <span id="out-total-interest" class="font-semibold text-slate-700 tabular-nums shrink-0">549,095 ₪</span>
+                            <span id="out-total-interest" class="font-semibold text-slate-700 tabular-nums shrink-0">549,020 ₪</span>
                         </div>
                     </div>
 
@@ -686,7 +686,7 @@
 
         <!-- הערת שקיפות בתחתית העמוד -->
         <footer class="mt-8 text-center text-xs text-slate-500 max-w-3xl mx-auto leading-relaxed">
-            המחשבון נועד להמחשה ולתכנון תקציבי ראשוני בלבד ואינו מהווה ייעוץ פיננסי או התחייבות מטעם הקיבוץ. נתוני הוותק מבוססים על מפתח 20.16 שנים (60,000 ₪ לשנה, מעודכן לסוף 2026), והאומדנים מבוססים על הצעות מחיר וניסיון שטח מבנייה דומה.
+            המחשבון נועד להמחשה ולתכנון תקציבי ראשוני בלבד ואינו מהווה ייעוץ פיננסי או התחייבות מטעם הקיבוץ. נתוני הוותק מבוססים על מפתח <span data-const="maxYears">20.16</span> שנים (<span data-const="pointValue">60,000</span> ₪ לשנה, מעודכן לסוף 2026), והאומדנים מבוססים על הצעות מחיר וניסיון שטח מבנייה דומה.
         </footer>
     </main>
 
@@ -793,6 +793,12 @@
         let selectedNeighborhoodId = 'shunit';
         let selectedModeId = 'full';
         let currentPreset = 'realistic';
+        // התרחיש האחרון שהוחל - בסיס לסעיפים שלא כוונו ידנית כשמחליפים שכונה / מסלול
+        let lastPresetLevel = 'realistic';
+        // סימון כיוון ידני של סליידר גמר קומה א' (לסעיפים הסימון נשמר ב-item.userEdited)
+        let upperFloorEdited = false;
+        // מקור האמת היחיד לשנות הוותק (הסליידר ושדה המספר רק מציגים אותו)
+        let seniorityYears = 12;
         let activeTooltipModeId = null;
 
         /**
@@ -892,6 +898,7 @@
         const upgradeItems = [
             {
                 id: 'carpentry',
+                basket: 2,
                 title: 'נגרות, ארונות קיר וחדרי רחצה',
                 desc: 'ארונות בגדים לחדרי השינה, ארון כניסה/שירות וארונות כיור למקלחות.',
                 sizeSensitive: true,
@@ -913,6 +920,7 @@
             },
             {
                 id: 'tiling_bath',
+                basket: 1,
                 title: 'שדרוג ריצוף, חיפויים וכלים סניטריים',
                 desc: 'השלמת כמויות, שדרוג אריחים וחדרי רחצה – כולל תוספת עבודת קבלן על אריחים גדולים.',
                 sizeSensitive: true,
@@ -934,6 +942,7 @@
             },
             {
                 id: 'aluminum',
+                basket: 1,
                 title: 'שדרוגי אלומיניום ופתחים',
                 desc: 'תריסי אור, קופסת תריס סמויה (אופן-ארט), רשתות ושדרוג פרופילים (רוב המשפחות סביב 30–35 אש"ח).',
                 sizeSensitive: true,
@@ -955,6 +964,7 @@
             },
             {
                 id: 'electric',
+                basket: 2,
                 title: 'חשמל, תקשורת ותאורה',
                 desc: 'תוספת נקודות חשמל/תקשורת (המפרט הבסיסי דל בנקודות) + גופי תאורה לכל הבית.',
                 sizeSensitive: true,
@@ -976,6 +986,7 @@
             },
             {
                 id: 'tenant_changes',
+                basket: 1,
                 title: 'שינויי דיירים (חלוקה פנימית / רחצה)',
                 desc: 'הזזת קירות, התאמות אינסטלציה או הוספת חדר רחצה שני בקומה א׳ (מייקר משמעותית).',
                 sizeSensitive: false,
@@ -993,6 +1004,7 @@
             },
             {
                 id: 'appliances_move',
+                basket: 2,
                 title: 'מוצרי חשמל, מקלחונים, וילונות ומעבר',
                 desc: 'מקלחוני זכוכית, תנור/כיריים/מדיח, וילונות, אבזור משלים והובלה.',
                 sizeSensitive: false,
@@ -1010,6 +1022,7 @@
             },
             {
                 id: 'pro_guidance',
+                basket: 2,
                 title: 'ליווי מקצועי (מעצבת / ייעוץ משכנתא / בדק בית)',
                 desc: 'ליווי עיצוב פנים מלא נע סביב 30–50 אש"ח; גם ללא מעצבת יש ייעוץ משכנתא ובדק בית.',
                 sizeSensitive: false,
@@ -1029,6 +1042,10 @@
 
         function formatNIS(num) {
             return Math.round(num).toLocaleString('he-IL') + ' ₪';
+        }
+
+        function formatYears(num) {
+            return num.toFixed(2).replace(/\.?0+$/, '');
         }
 
         function getContextKey() {
@@ -1192,6 +1209,7 @@
                 const sliderEl = document.getElementById(`slider-${item.id}`);
                 sliderEl.addEventListener('input', (e) => {
                     item.value = parseFloat(e.target.value);
+                    item.userEdited = true;
                     document.getElementById(`val-${item.id}`).textContent = formatNIS(item.value);
                     clearActivePresets();
                     recalculateAll();
@@ -1241,7 +1259,7 @@
             }
 
             renderNeighborhoodAndModes();
-            applyPreset(currentPreset || 'realistic', true);
+            applyContextChange();
         }
 
         function setBuildMode(modeId) {
@@ -1251,7 +1269,37 @@
             selectedModeId = modeId;
             activeTooltipModeId = null;
             renderNeighborhoodAndModes();
-            applyPreset(currentPreset || 'realistic', true);
+            applyContextChange();
+        }
+
+        /**
+         * החלפת שכונה / מסלול: אם תרחיש פעיל - מחילים אותו מחדש להקשר החדש.
+         * אם המשתמש כיוון ידנית - סעיפים שכוונו ידנית נשמרים (בתוך טווח הסליידר),
+         * שאר הסעיפים מתעדכנים לפי התרחיש האחרון בהקשר החדש, וההצמדה והבלת"מ לא משתנים.
+         */
+        function applyContextChange() {
+            if (currentPreset) {
+                applyPreset(currentPreset, true);
+                return;
+            }
+
+            const upperSlider = document.getElementById('slider-upper-floor');
+            const prevUpperValue = upperSlider.value;
+            syncUpperFloorSection(lastPresetLevel);
+            if (upperFloorEdited) upperSlider.value = prevUpperValue;
+
+            const ctxKey = getContextKey();
+            [...mandatoryItems, ...upgradeItems].forEach(item => {
+                if (item.userEdited) {
+                    item.value = Math.min(item.max, Math.max(item.min, item.value));
+                } else {
+                    const ctxPresets = item.presetsByContext[ctxKey] || item.presetsByContext.shunit_full;
+                    item.value = ctxPresets[lastPresetLevel];
+                }
+            });
+            renderSliderGroup(mandatoryItems, 'mandatory-items-container', 'text-indigo-900');
+            renderSliderGroup(upgradeItems, 'upgrade-items-container', 'text-violet-900');
+            recalculateAll();
         }
 
         function clearActivePresets() {
@@ -1264,6 +1312,8 @@
         function applyPreset(level, reRenderItems = false) {
             clearActivePresets();
             currentPreset = level;
+            lastPresetLevel = level;
+            upperFloorEdited = false;
             const activeBtn = document.getElementById(`preset-${level}`);
             if (activeBtn) {
                 activeBtn.className = 'preset-btn px-3 py-2.5 rounded-xl border-2 border-slate-900 bg-slate-900 text-white text-xs sm:text-sm font-semibold transition-all text-center shadow-sm';
@@ -1275,6 +1325,7 @@
             [...mandatoryItems, ...upgradeItems].forEach(item => {
                 const ctxPresets = item.presetsByContext[ctxKey] || item.presetsByContext.shunit_full;
                 item.value = ctxPresets[level];
+                item.userEdited = false;
                 if (!reRenderItems) {
                     const slider = document.getElementById(`slider-${item.id}`);
                     const label = document.getElementById(`val-${item.id}`);
@@ -1325,9 +1376,6 @@
                 const mode = cfg.modes[selectedModeId];
 
                 // 1. השלמת ותק לקיבוץ
-                let seniorityYears = parseFloat(document.getElementById('slider-seniority').value);
-                if (isNaN(seniorityYears)) seniorityYears = 0;
-                seniorityYears = Math.min(MAX_SENIORITY_YEARS, Math.max(0, seniorityYears));
 
                 const missingYears = Math.max(0, MAX_SENIORITY_YEARS - seniorityYears);
                 const entitlement = Math.round(seniorityYears * POINT_VALUE_NIS);
@@ -1335,7 +1383,7 @@
 
                 document.getElementById('out-seniority-cost').textContent = formatNIS(seniorityCost);
                 document.getElementById('out-entitlement').textContent = formatNIS(entitlement);
-                document.getElementById('out-missing-years').textContent = missingYears.toFixed(2).replace(/\.00$/, '');
+                document.getElementById('out-missing-years').textContent = formatYears(missingYears);
                 document.getElementById('out-base-house').textContent = formatNIS(BASE_HOUSE_VALUE);
 
                 // 2. גמרים קומה א'
@@ -1371,7 +1419,7 @@
                 const grandTotal = seniorityCost + upperFloorCost + mandatoryTotal + upgradesTotal + riskTotal;
 
                 // עדכון כרטיס הסיכום הראשי והסרגל העליון במובייל
-                const seniorityFormatted = seniorityYears.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+                const seniorityFormatted = formatYears(seniorityYears);
                 document.getElementById('summary-seniority-badge').textContent = `ותק: ${seniorityFormatted} שנים`;
                 document.getElementById('out-grand-total').textContent = formatNIS(grandTotal);
                 document.getElementById('mobile-grand-total').textContent = formatNIS(grandTotal);
@@ -1396,14 +1444,16 @@
                 }
 
                 // 6. פיצול לשני סלי מימון (מחלק בצורה מדויקת את כל העלות ללא כפילויות וללא חסרים)
-                const getUpgradeVal = (id) => Math.round(upgradeItems.find(i => i.id === id)?.value || 0);
+                // השיוך לסל נקבע במאפיין basket של כל פריט; פריט ללא שיוך מפורש לסל 1 נכנס לסל 2,
+                // כך שסל 1 + סל 2 שווה תמיד לסה"כ העלות.
+                const sumUpgrades = (filterFn) => Math.round(upgradeItems.filter(filterFn).reduce((sum, i) => sum + (i.value || 0), 0));
 
                 // סל 1: הוצאות שלרוב עוברות דרך הקיבוץ / חוזה הקבלן ויכולות להיכנס למשכנתא
-                const housingEligibleUpgrades = getUpgradeVal('tiling_bath') + getUpgradeVal('aluminum') + getUpgradeVal('tenant_changes');
+                const housingEligibleUpgrades = sumUpgrades(i => i.basket === 1);
                 const basket1Total = seniorityCost + upperFloorCost + housingEligibleUpgrades;
 
                 // סל 2: הוצאות מחוץ למשכנתא + הצמדה ורזרבת בלת"ם
-                const outsideUpgrades = getUpgradeVal('carpentry') + getUpgradeVal('electric') + getUpgradeVal('appliances_move') + getUpgradeVal('pro_guidance');
+                const outsideUpgrades = upgradesTotal - housingEligibleUpgrades;
                 const basket2Total = mandatoryTotal + outsideUpgrades + riskTotal;
 
                 document.getElementById('out-basket1').textContent = formatNIS(basket1Total);
@@ -1467,11 +1517,14 @@
                 const housingCalc = calculateMonthlyMortgage(housingLoanNeeded, annualRate, loanYears);
                 const gapCalc = calculateMonthlyMortgage(gapLoanNeeded, SHORT_LOAN_RATE, SHORT_LOAN_YEARS);
 
-                const combinedMonthly = housingCalc.monthly + gapCalc.monthly;
+                // מעגלים כל החזר לפני החיבור, כך שהסה"כ המוצג שווה תמיד לסכום שני הרכיבים המוצגים
+                const housingMonthly = Math.round(housingCalc.monthly);
+                const gapMonthly = Math.round(gapCalc.monthly);
+                const combinedMonthly = housingMonthly + gapMonthly;
                 const combinedInterest = housingCalc.totalInterest + gapCalc.totalInterest;
 
                 document.getElementById('out-housing-loan').textContent = formatNIS(housingLoanNeeded);
-                document.getElementById('out-housing-monthly').textContent = `${formatNIS(housingCalc.monthly)} / חודש`;
+                document.getElementById('out-housing-monthly').textContent = `${formatNIS(housingMonthly)} / חודש`;
 
                 const gapLoanRow = document.getElementById('gap-loan-row');
                 const gapCoveredRow = document.getElementById('gap-covered-row');
@@ -1483,12 +1536,12 @@
                     const gapDescEl = document.getElementById('gap-loan-desc');
                     if (b1EquityShortfall > 0) {
                         gapTitleEl.textContent = 'הלוואה רגילה וקצרה (פער כולל: סל 1 + סל 2)';
-                        gapDescEl.innerHTML = `סכום ההלוואה: <span id="out-gap-loan" class="font-bold tabular-nums">${formatNIS(gapLoanNeeded)}</span> (${formatNIS(b1EquityShortfall)} לסל 1 + ${formatNIS(b2Shortfall)} לסל 2 • מחושב ל-7 שנים, 7% ריבית)`;
+                        gapDescEl.innerHTML = `סכום ההלוואה: <span id="out-gap-loan" class="font-bold tabular-nums">${formatNIS(gapLoanNeeded)}</span> (${formatNIS(b1EquityShortfall)} לסל 1 + ${formatNIS(b2Shortfall)} לסל 2 • מחושב ל-${SHORT_LOAN_YEARS} שנים, ${SHORT_LOAN_RATE}% ריבית)`;
                     } else {
                         gapTitleEl.textContent = 'הלוואה רגילה וקצרה (פער לסל 2)';
-                        gapDescEl.innerHTML = `סכום ההלוואה: <span id="out-gap-loan" class="font-bold tabular-nums">${formatNIS(gapLoanNeeded)}</span> (מחושב ל-7 שנים, 7% ריבית)`;
+                        gapDescEl.innerHTML = `סכום ההלוואה: <span id="out-gap-loan" class="font-bold tabular-nums">${formatNIS(gapLoanNeeded)}</span> (מחושב ל-${SHORT_LOAN_YEARS} שנים, ${SHORT_LOAN_RATE}% ריבית)`;
                     }
-                    document.getElementById('out-gap-monthly').textContent = `${formatNIS(gapCalc.monthly)} / חודש`;
+                    document.getElementById('out-gap-monthly').textContent = `${formatNIS(gapMonthly)} / חודש`;
                 } else {
                     gapLoanRow.classList.add('hidden');
                     gapCoveredRow.classList.remove('hidden');
@@ -1510,7 +1563,8 @@
                 const netIncome = parseFloat(document.getElementById('slider-income').value) || 22000;
                 document.getElementById('val-income').textContent = formatNIS(netIncome);
 
-                const incomePct = netIncome > 0 ? (combinedMonthly / netIncome) * 100 : 0;
+                // הספים נבדקים מול האחוז המעוגל שמוצג למשתמש, כדי שהמספר והסטטוס לא יסתרו זה את זה
+                const incomePct = Math.round(netIncome > 0 ? (combinedMonthly / netIncome) * 100 : 0);
                 const clampedBarPct = Math.min(100, Math.max(0, incomePct));
 
                 const statusBox = document.getElementById('income-status-box');
@@ -1518,7 +1572,7 @@
                 const barEl = document.getElementById('out-income-bar');
                 const statusEl = document.getElementById('out-income-status');
 
-                pctEl.textContent = `${Math.round(incomePct)}%`;
+                pctEl.textContent = `${incomePct}%`;
                 barEl.style.width = `${clampedBarPct}%`;
 
                 if (combinedMonthly === 0) {
@@ -1588,7 +1642,7 @@
         function copySummary() {
             const cfg = NEIGHBORHOOD_CONFIG[selectedNeighborhoodId];
             const mode = cfg.modes[selectedModeId];
-            const seniority = parseFloat(document.getElementById('slider-seniority').value).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+            const seniority = formatYears(seniorityYears);
             const seniorityCost = document.getElementById('sum-seniority').textContent;
             const upperCost = document.getElementById('sum-upper').textContent;
             const mandatoryCost = document.getElementById('sum-mandatory').textContent;
@@ -1610,11 +1664,11 @@
             const gapLoanRowHidden = document.getElementById('gap-loan-row').classList.contains('hidden');
             const gapLoanLine = gapLoanRowHidden
                 ? '• הלוואה רגילה וקצרה: לא נדרשת (מכוסה מהכסף הפנוי)'
-                : `• הלוואה רגילה וקצרה (7 שנים, 7% ריבית): ${document.getElementById('out-gap-loan').textContent}`;
+                : `• הלוואה רגילה וקצרה (${SHORT_LOAN_YEARS} שנים, ${SHORT_LOAN_RATE}% ריבית): ${document.getElementById('out-gap-loan').textContent}`;
 
             const summaryText =
 `*אומדן תקציב בנייה – ${cfg.name} (${mode.label})*
-ותק משפחתי: ${seniority} שנים (מתוך 20.16 • זכאות זהה בשתי השכונות)
+ותק משפחתי: ${seniority} שנים (מתוך ${MAX_SENIORITY_YEARS} • זכאות זהה בשתי השכונות)
 
 • השלמת ותק לקיבוץ: ${seniorityCost}
 • גמרים קומה א': ${upperCost}
@@ -1646,29 +1700,59 @@ ${gapLoanLine}
             }
         }
 
+        function fillConstantTexts() {
+            const values = {
+                maxYears: String(MAX_SENIORITY_YEARS),
+                pointValue: POINT_VALUE_NIS.toLocaleString('en-US'),
+                baseHouseMillions: (BASE_HOUSE_VALUE / 1000000).toFixed(1),
+                b1Pct: String(B1_MIN_EQUITY_PCT),
+                b1LoanPct: String(100 - B1_MIN_EQUITY_PCT),
+                shortYears: String(SHORT_LOAN_YEARS),
+                shortRate: String(SHORT_LOAN_RATE)
+            };
+            document.querySelectorAll('[data-const]').forEach(el => {
+                const val = values[el.dataset.const];
+                if (val !== undefined) el.textContent = val;
+            });
+        }
+
         function initApp() {
+            fillConstantTexts();
             renderNeighborhoodAndModes();
             applyPreset('realistic', true);
 
             const sliderSeniority = document.getElementById('slider-seniority');
             const numSeniority = document.getElementById('num-seniority');
 
+            sliderSeniority.max = MAX_SENIORITY_YEARS;
+            numSeniority.max = MAX_SENIORITY_YEARS;
+            const clampYears = (val) => {
+                if (isNaN(val)) val = 0;
+                return Math.round(Math.min(MAX_SENIORITY_YEARS, Math.max(0, val)) * 100) / 100;
+            };
+            seniorityYears = clampYears(parseFloat(sliderSeniority.value));
+
             sliderSeniority.addEventListener('input', () => {
-                numSeniority.value = parseFloat(sliderSeniority.value).toFixed(2).replace(/\.00$/, '');
+                seniorityYears = clampYears(parseFloat(sliderSeniority.value));
+                numSeniority.value = formatYears(seniorityYears);
                 recalculateAll();
             });
 
+            // הערך שהוקלד הוא זה שנכנס לחישוב; הסליידר רק מתמקם בצעד הקרוב אליו
             numSeniority.addEventListener('input', () => {
-                let val = parseFloat(numSeniority.value);
-                if (isNaN(val)) val = 0;
-                if (val > MAX_SENIORITY_YEARS) val = MAX_SENIORITY_YEARS;
-                if (val < 0) val = 0;
-                sliderSeniority.value = val;
+                seniorityYears = clampYears(parseFloat(numSeniority.value));
+                sliderSeniority.value = seniorityYears;
                 recalculateAll();
+            });
+
+            // ביציאה מהשדה מציגים את הערך שבאמת חושב (אחרי הגבלה לטווח)
+            numSeniority.addEventListener('change', () => {
+                numSeniority.value = formatYears(seniorityYears);
             });
 
             ['slider-upper-floor', 'slider-indexation', 'slider-buffer'].forEach(id => {
                 document.getElementById(id).addEventListener('input', () => {
+                    if (id === 'slider-upper-floor') upperFloorEdited = true;
                     clearActivePresets();
                     recalculateAll();
                 });
