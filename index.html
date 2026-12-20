@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מחשבון תקציב ואומדן עלויות | שכונות השונית והים – שדות ים</title>
+    <!-- טעינת Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- גופן עברי נקי וקריא + גופן ספרות טבלאי -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Heebo', 'Inter', 'sans-serif'],
+                        num: ['Inter', 'Heebo', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            900: '#0F172A',
+                            800: '#1E293B',
+                            700: '#334155',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Heebo', sans-serif;
+            background-color: #F1F5F9;
+            color: #0F172A;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+            font-family: 'Inter', 'Heebo', sans-serif;
+        }
+
+        /* עיצוב מותאם ונגיש לסליידרים – לחיצה על הקו חסומה ורק גרירת העיגול משנה את הערך */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: #E2E8F0;
+            outline: none;
+            cursor: default;
+            pointer-events: none;
+            touch-action: pan-y;
+            transition: background 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #0F172A;
+            border: 3px solid #FFFFFF;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+            cursor: grab;
+            pointer-events: auto;
+            touch-action: none;
+            transition: transform 0.12s ease, background-color 0.12s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover,
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.12);
+            background: #0369A1;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:active {
+            cursor: grabbing;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #0F172A;
+            border: 3px solid #FFFFFF;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+            cursor: grab;
+            pointer-events: auto;
+            touch-action: none;
+            transition: transform 0.12s ease, background-color 0.12s ease;
+        }
+
+        input[type="range"]::-moz-range-thumb:hover,
+        input[type="range"]::-moz-range-thumb:active {
+            transform: scale(1.12);
+            background: #0369A1;
+        }
+
+        input[type="range"]::-moz-range-thumb:active {
+            cursor: grabbing;
+        }
+
+        input[type="range"].amber-slider::-webkit-slider-thumb {
+            background: #B45309;
+        }
+        input[type="range"].amber-slider::-moz-range-thumb {
+            background: #B45309;
+        }
+
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tooltip-animate {
+            animation: fadeSlideIn 0.18s ease-out;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background: #FFFFFF;
+            }
+            .print-break-avoid {
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="pb-20 lg:pb-12">
+
+    <!-- הודעת Toast להעתקה -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-medium transition-all duration-300">
+        <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+        </svg>
+        <span id="toast-msg">הסיכום הועתק בהצלחה</span>
+    </div>
+
+    <!-- כותרת עליונה -->
+    <header class="bg-slate-900 text-white border-b border-slate-800">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 bg-sky-500/15 text-sky-300 border border-sky-400/20 px-3 py-1 rounded-full text-xs font-medium mb-3">
+                        <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                        כלי עזר לתכנון תקציבי | קיבוץ שדות ים
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                        מחשבון עלויות בנייה – שכונות השונית והים
+                    </h1>
+                    <p class="text-slate-300 text-sm sm:text-base mt-1.5 max-w-2xl leading-relaxed">
+                        אומדן ריאלי של מלוא ההוצאה הנדרשת מהמשפחה (השלמת ותק, גמר קומה א', השלמות חובה, שדרוגים, הצמדות ובלת"מים) לקראת חתימה על התחייבות כספית.
+                    </p>
+                </div>
+
+                <!-- בורר שכונה מרכזי -->
+                <div class="no-print flex items-center bg-slate-800/90 p-1 rounded-2xl border border-slate-700 self-start sm:self-center shrink-0">
+                    <button id="btn-shunit" onclick="setNeighborhood('shunit')" class="px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm">
+                        שכונת השונית
+                    </button>
+                    <button id="btn-hayam" onclick="setNeighborhood('hayam')" class="px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:text-white">
+                        שכונת הים
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- סרגל סיכום עליון דביק בגלילה (במובייל בלבד – למניעת התנגשות עם ה-badge של Netlify) -->
+    <div class="no-print lg:hidden sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md text-white border-b border-slate-700/80 px-4 py-2.5 shadow-lg">
+        <div class="max-w-lg mx-auto grid grid-cols-2 items-end">
+            <div class="pl-3 text-right">
+                <div class="text-[11px] text-slate-400 leading-tight mb-1">סה"כ עלות משוערת</div>
+                <div id="mobile-grand-total" class="text-lg sm:text-xl font-extrabold tabular-nums leading-tight">1,472,955 ₪</div>
+            </div>
+            <div class="pr-3 border-r border-slate-700/80 text-left">
+                <div class="text-[11px] text-slate-400 leading-tight mb-1">החזר חודשי לבנק (משכנתא+הלוואה)</div>
+                <div id="mobile-monthly" class="text-base sm:text-lg font-bold text-rose-400 tabular-nums leading-tight">11,144 ₪ / חודש</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- תוכן ראשי -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 mt-6">
+
+        <!-- כרטיס בחירת מסלול בנייה (מוד) + Tooltip בלחיצה/ריחוף -->
+        <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 mb-5 print-break-avoid">
+            <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                    <h2 id="mode-selector-title" class="text-sm font-bold text-slate-900">
+                        בחירת מסלול בנייה – שכונת השונית:
+                    </h2>
+                    <span class="text-[11px] text-slate-500 no-print">לחצו על סימן ה-? להסבר פשוט על כל מסלול</span>
+                </div>
+
+                <div id="mode-buttons-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <!-- יאוכלס דינמית לפי השכונה הנבחרת -->
+                </div>
+
+                <div id="mode-tooltip-box" class="hidden mt-3 rounded-xl p-3.5 border text-xs leading-relaxed transition-all tooltip-animate bg-slate-900 border-slate-800 text-slate-100 shadow-md">
+                </div>
+            </div>
+        </section>
+
+        <!-- בחירת תרחיש מהיר (Presets) -->
+        <section class="no-print bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 mb-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-800">בחר רמת גימור לתרחיש בסיס (ניתן לכוון כל סעיף בנפרד):</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">האומדנים מבוססים על מודל הדיור (2026) ונתוני ביצוע ממשפחות שבונות בפועל</p>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="applyPreset('minimal')" id="preset-minimal" class="preset-btn px-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all text-center">
+                        מינימום הכרחי
+                    </button>
+                    <button onclick="applyPreset('realistic')" id="preset-realistic" class="preset-btn px-3 py-2.5 rounded-xl border-2 border-slate-900 bg-slate-900 text-white text-xs sm:text-sm font-semibold transition-all text-center shadow-sm">
+                        ריאלי מומלץ
+                    </button>
+                    <button onclick="applyPreset('upgraded')" id="preset-upgraded" class="preset-btn px-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all text-center">
+                        משודרג
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- פריסת 2 עמודות בדסקטופ, עמודה אחת במובייל -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- עמודה ימנית (7/12): סליידרים וסעיפי עלות -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- 1. השלמת ותק לקיבוץ -->
+                <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 print-break-avoid">
+                    <div class="flex items-start justify-between gap-3 mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-base shrink-0">1</div>
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-900">השלמת ותק לקיבוץ (חובה)</h2>
+                                <p class="text-xs text-slate-500">לפי מפתח 20.16 שנות ותק לזכאות מלאה • שווי שנת ותק: 60,000 ₪</p>
+                            </div>
+                        </div>
+                        <div class="text-left shrink-0">
+                            <span id="out-seniority-cost" class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums">489,600 ₪</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/70">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <label for="num-seniority" class="text-sm font-semibold text-slate-700">
+                                שנות הוותק המצרפי של התא המשפחתי:
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="num-seniority" min="0" max="20.16" step="0.1" value="12"
+                                    class="w-20 text-center font-bold text-slate-900 bg-white border border-slate-300 rounded-xl py-1.5 px-2 text-sm tabular-nums focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                                <span class="text-xs font-medium text-slate-500">מתוך 20.16</span>
+                            </div>
+                        </div>
+
+                        <input type="range" id="slider-seniority" min="0" max="20.16" step="0.16" value="12" class="mb-3">
+
+                        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-center">
+                            <div class="bg-white rounded-xl p-2 border border-slate-100">
+                                <div class="text-[11px] text-slate-500">שווי זכאות שנצברה</div>
+                                <div id="out-entitlement" class="text-sm font-bold text-emerald-700 tabular-nums mt-0.5">720,000 ₪</div>
+                            </div>
+                            <div class="bg-white rounded-xl p-2 border border-slate-100">
+                                <div class="text-[11px] text-slate-500">שנות ותק חסרות</div>
+                                <div id="out-missing-years" class="text-sm font-bold text-slate-800 tabular-nums mt-0.5">8.16</div>
+                            </div>
+                            <div class="bg-white rounded-xl p-2 border border-slate-100">
+                                <div class="text-[11px] text-slate-500">בסיס בית (מעטפת)</div>
+                                <div id="out-base-house" class="text-sm font-bold text-slate-700 tabular-nums mt-0.5">1,209,600 ₪</div>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-600 mt-3 leading-relaxed bg-white/80 rounded-xl p-2.5 border border-slate-200/60">
+                            <strong>שימו לב:</strong> תקרת הזכאות בגין ותק מלא (20.16 שנים כנגד ~1.2 מיליון ₪) <strong>זהה לחלוטין בשכונת השונית ובשכונת הים</strong>. התשלום מכסה את קומת הקרקע בסטנדרט הבסיסי ואת המעטפת בלבד של קומה א' – כל ההפרש בגודל השטח, הגמרים והשדרוגים ממומן מכיס המשפחה.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- 2. גמרים קומה א' -->
+                <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 print-break-avoid">
+                    <div class="flex items-start justify-between gap-3 mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-sky-700 text-white flex items-center justify-center font-bold text-base shrink-0">2</div>
+                            <div>
+                                <h2 id="upper-floor-heading" class="text-lg font-bold text-slate-900">גמרים לקומה א' (מתקבלת כמעטפת)</h2>
+                                <p id="upper-floor-subheading" class="text-xs text-slate-500">חלוקה פנימית, אינסטלציה, חשמל, ריצוף וגמר מלא לקומה העליונה</p>
+                            </div>
+                        </div>
+                        <div class="text-left shrink-0">
+                            <span id="out-upper-floor" class="text-lg sm:text-xl font-extrabold text-sky-900 tabular-nums">335,000 ₪</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-sky-50/70 border border-sky-200/70 rounded-xl px-4 py-2.5 mb-4">
+                        <div class="text-xs sm:text-sm font-semibold text-slate-800">
+                            מסלול פעיל: <span id="section2-active-mode-label" class="text-sky-800 font-bold">גמר פנים מלא</span>
+                        </div>
+                        <div id="section2-quick-switch" class="no-print flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <div id="upper-floor-shell-notice" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950 leading-relaxed mb-2"></div>
+
+                    <div id="upper-floor-controls" class="space-y-2 transition-opacity">
+                        <div class="flex justify-between items-center text-xs text-slate-500">
+                            <span id="upper-floor-min-label">בסיסי מאוד (280 אש"ח)</span>
+                            <span id="upper-floor-max-label">תלוי מכרז קבלן וגודל קומה (עד 430 אש"ח)</span>
+                        </div>
+                        <input type="range" id="slider-upper-floor" min="280000" max="430000" step="5000" value="335000">
+                        <p id="upper-floor-note" class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-100 leading-relaxed"></p>
+                    </div>
+                </section>
+
+                <!-- 3. השלמות הכרחיות (לא כלול על הקיבוץ) -->
+                <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 print-break-avoid">
+                    <div class="flex items-start justify-between gap-3 mb-5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-700 text-white flex items-center justify-center font-bold text-base shrink-0">3</div>
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-900">עלויות הכרחיות (שאינן על הקיבוץ)</h2>
+                                <p id="mandatory-subtitle" class="text-xs text-slate-500">סעיפים בסיסיים שנדרשים כדי שהבית יהיה ראוי למגורים – מותאם למטראז' השכונה</p>
+                            </div>
+                        </div>
+                        <div class="text-left shrink-0">
+                            <span id="out-mandatory-total" class="text-lg sm:text-xl font-extrabold text-indigo-900 tabular-nums">180,000 ₪</span>
+                        </div>
+                    </div>
+
+                    <div id="mandatory-items-container" class="space-y-5"></div>
+                </section>
+
+                <!-- 4. שדרוגים, שינויי דיירים והכנה למגורים -->
+                <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 print-break-avoid">
+                    <div class="flex items-start justify-between gap-3 mb-5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-violet-700 text-white flex items-center justify-center font-bold text-base shrink-0">4</div>
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-900">שדרוגים, שינויי דיירים וליווי</h2>
+                                <p class="text-xs text-slate-500">הפער הריאלי בין מפרט הקבלן הבסיסי לבין בית משפחתי מתפקד</p>
+                            </div>
+                        </div>
+                        <div class="text-left shrink-0">
+                            <span id="out-upgrades-total" class="text-lg sm:text-xl font-extrabold text-violet-900 tabular-nums">235,000 ₪</span>
+                        </div>
+                    </div>
+
+                    <div id="upgrade-items-container" class="space-y-5"></div>
+                </section>
+
+                <!-- 5. הצמדה למדד ורזרבת בלת"מים -->
+                <section class="bg-amber-50/70 rounded-2xl p-5 sm:p-6 shadow-sm border border-amber-200 print-break-avoid">
+                    <div class="flex items-start justify-between gap-3 mb-5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center font-bold text-base shrink-0">5</div>
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-900">הצמדה למדד ורזרבת בלת"מים</h2>
+                                <p class="text-xs text-amber-900/80">מקדם ביטחון חיוני בכל תכנון פיננסי אחראי של בנייה</p>
+                            </div>
+                        </div>
+                        <div class="text-left shrink-0">
+                            <span id="out-risk-total" class="text-lg sm:text-xl font-extrabold text-amber-900 tabular-nums">233,355 ₪</span>
+                        </div>
+                    </div>
+
+                    <!-- הצמדה למדד -->
+                    <div class="bg-white rounded-2xl p-4 border border-amber-200/80 mb-4">
+                        <div class="flex justify-between items-start gap-2 mb-2">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">הצמדה צפויה למדד עד מועדי התשלום בפועל</div>
+                                <div class="text-xs text-slate-500 mt-0.5">הסכומים מוצמדים עד הבנייה בפועל (2027–2029) – מחושב על השלמת הוותק וקומה א'</div>
+                            </div>
+                            <div class="text-left shrink-0">
+                                <span id="val-indexation-pct" class="inline-block bg-amber-100 text-amber-900 font-bold text-xs px-2 py-0.5 rounded-lg tabular-nums">5%</span>
+                                <div id="out-indexation-cost" class="text-sm font-bold text-slate-900 tabular-nums mt-1">41,230 ₪</div>
+                            </div>
+                        </div>
+                        <input type="range" id="slider-indexation" min="0" max="10" step="0.5" value="5" class="amber-slider mt-1">
+                        <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                            <span>0% (תשלום מיידי)</span>
+                            <span>5% (כ-2.5% לשנה)</span>
+                            <span>10% (עיכוב / אינפלציה)</span>
+                        </div>
+                    </div>
+
+                    <!-- באפר לבלת"מים -->
+                    <div class="bg-white rounded-2xl p-4 border border-amber-200/80">
+                        <div class="flex justify-between items-start gap-2 mb-2">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">רזרבת בלת"מים (Buffer) – המלצה מקצועית: 10%–15%</div>
+                                <div class="text-xs text-slate-500 mt-0.5">אחוז הגנה מעל סך התקציב המשוער למניעת תקיעה תזרימית באמצע הבנייה</div>
+                            </div>
+                            <div class="text-left shrink-0">
+                                <span id="val-buffer-pct" class="inline-block bg-amber-600 text-white font-bold text-xs px-2.5 py-0.5 rounded-lg tabular-nums">15%</span>
+                                <div id="out-buffer-cost" class="text-sm font-bold text-amber-900 tabular-nums mt-1">192,125 ₪</div>
+                            </div>
+                        </div>
+                        <input type="range" id="slider-buffer" min="5" max="20" step="1" value="15" class="amber-slider mt-1">
+                        <div class="flex justify-between text-[11px] text-slate-400 mt-1 mb-3">
+                            <span>5% (סיכון גבוה)</span>
+                            <span>15% (סטנדרט מקצועי)</span>
+                            <span>20% (שמרני)</span>
+                        </div>
+
+                        <div class="bg-amber-50/80 rounded-xl p-3.5 border border-amber-200/60">
+                            <div class="text-xs font-bold text-amber-950 mb-1.5 flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-amber-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                                דוגמאות נפוצות לבלת"מים בבנייה שכונתית:
+                            </div>
+                            <ul class="text-xs text-amber-950/90 space-y-1 list-disc list-inside leading-relaxed">
+                                <li><strong>תוצאות מכרז קבלן:</strong> פער של 40–90 אש"ח בין הערכה מוקדמת להצעת הקבלן הזוכה בקומה א'.</li>
+                                <li><strong>תוספות עבודה "שקופות":</strong> חיוב קבלני על הנחת אריחים גדולים (120×120), ניקוזים או שינויים בשטח.</li>
+                                <li><strong>פערים בלו"ז ועיכובי מסירה:</strong> עלויות מימון ביניים (גרייס/ריביות) ודיור מעבר מתארך.</li>
+                                <li><strong>התייקרות חומרי גלם ויועצים:</strong> עליות מחיר באלומיניום, עץ ונגרות בין שלב התכנון לביצוע.</li>
+                                <li><strong>השלמות לאחר מפתח:</strong> בדק בית, תיקוני ליקויים, סגירות אחסון, גידור והצללה שלא נלקחו בחשבון.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- עמודה שמאלית (5/12): סיכום דביק + סימולטור מימון -->
+            <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-6">
+
+                <!-- כרטיס סיכום ראשי -->
+                <section class="bg-slate-900 text-white rounded-3xl p-6 shadow-xl border border-slate-800 print-break-avoid">
+                    <div class="flex items-center justify-between gap-2 text-xs text-slate-400 mb-3">
+                        <span id="summary-neighborhood-label">אומדן כולל – שכונת השונית (גמר פנים מלא)</span>
+                        <span id="summary-seniority-badge" class="bg-slate-800 text-slate-200 px-2.5 py-1 rounded-full font-medium shrink-0">ותק: 12 שנים</span>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="text-xs text-slate-400 mb-1">סה"כ עלות משוערת למשפחה</div>
+                        <div id="out-grand-total" class="text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight text-white">1,472,955 ₪</div>
+                        <div class="text-[11px] text-slate-400 mt-1.5">כולל הצמדה למדד ורזרבת בלת"ם • שווה בדיוק לסל 1 + סל 2 למטה</div>
+                    </div>
+
+                    <!-- גרף התפלגות אופקי -->
+                    <div class="w-full h-3.5 rounded-full overflow-hidden flex bg-slate-800 mb-5">
+                        <div id="bar-seniority" class="h-full bg-slate-400 transition-all duration-300" style="width: 33%" title="השלמת ותק"></div>
+                        <div id="bar-upper" class="h-full bg-sky-400 transition-all duration-300" style="width: 23%" title="גמרים קומה א'"></div>
+                        <div id="bar-mandatory" class="h-full bg-indigo-400 transition-all duration-300" style="width: 12%" title="השלמות חובה"></div>
+                        <div id="bar-upgrades" class="h-full bg-violet-400 transition-all duration-300" style="width: 16%" title="שדרוגים וליווי"></div>
+                        <div id="bar-risk" class="h-full bg-amber-400 transition-all duration-300" style="width: 16%" title="הצמדה ובלת״ם"></div>
+                    </div>
+
+                    <!-- פירוט הסעיפים -->
+                    <div class="space-y-2.5 text-sm border-t border-slate-800 pt-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="flex items-center gap-2 text-slate-300">
+                                <span class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
+                                השלמת ותק לקיבוץ
+                            </span>
+                            <span id="sum-seniority" class="font-bold text-white tabular-nums">489,600 ₪</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="flex items-center gap-2 text-slate-300">
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
+                                גמרים קומה א'
+                            </span>
+                            <span id="sum-upper" class="font-bold text-white tabular-nums">335,000 ₪</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="flex items-center gap-2 text-slate-300">
+                                <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 shrink-0"></span>
+                                עלויות הכרחיות (חובה)
+                            </span>
+                            <span id="sum-mandatory" class="font-bold text-white tabular-nums">180,000 ₪</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="flex items-center gap-2 text-slate-300">
+                                <span class="w-2.5 h-2.5 rounded-full bg-violet-400 shrink-0"></span>
+                                שדרוגים, נגרות וליווי
+                            </span>
+                            <span id="sum-upgrades" class="font-bold text-white tabular-nums">235,000 ₪</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="flex items-center gap-2 text-slate-300">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+                                הצמדה למדד + רזרבת בלת"ם
+                            </span>
+                            <span id="sum-risk" class="font-bold text-amber-300 tabular-nums">233,355 ₪</span>
+                        </div>
+                    </div>
+
+                    <!-- כפתורי פעולה -->
+                    <div class="no-print grid grid-cols-2 gap-2.5 mt-5 pt-4 border-t border-slate-800">
+                        <button type="button" onclick="copySummary()" class="flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs sm:text-sm py-2.5 px-3 rounded-xl transition-colors">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            העתק לווטסאפ
+                        </button>
+                        <button type="button" onclick="window.print()" class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs sm:text-sm py-2.5 px-3 rounded-xl border border-slate-700 transition-colors">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                            </svg>
+                            הדפסה / PDF
+                        </button>
+                    </div>
+                </section>
+
+                <!-- אומדן מימון והחזר חודשי לבנק (משכנתא+הלוואה) -->
+                <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 print-break-avoid">
+                    <div class="flex items-center gap-2.5 mb-1">
+                        <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <h2 class="text-lg font-bold text-slate-900">אומדן מימון והחזר חודשי לבנק</h2>
+                    </div>
+                    <p class="text-xs text-slate-600 mb-4 leading-relaxed">
+                        זו לא משכנתא רגילה (אין שיוך בטאבו), ולא כל הוצאה נכנסת למשכנתא. ככה התקציב מתחלק בפועל בין משכנתא להלוואה:
+                    </p>
+
+                    <!-- פיצול התקציב לשני סלים ברורים -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2">
+                        <div class="rounded-2xl p-3 bg-sky-50/70 border border-sky-200/80">
+                            <div class="flex items-center justify-between gap-1 mb-1">
+                                <span class="text-xs font-bold text-sky-950">סל 1: למשכנתא</span>
+                                <span class="text-[10px] font-semibold bg-sky-200/70 text-sky-900 px-2 py-0.5 rounded-full">ארוכה</span>
+                            </div>
+                            <div id="out-basket1" class="text-lg font-extrabold text-sky-950 tabular-nums">929,600 ₪</div>
+                            <p class="text-[11px] text-sky-900/80 mt-1 leading-snug">
+                                השלמת ותק, קומה א', ושינויים דרך הקבלן (ריצוף, אלומיניום ושינויי דיירים).
+                            </p>
+                        </div>
+                        <div class="rounded-2xl p-3 bg-amber-50/80 border border-amber-200/90">
+                            <div class="flex items-center justify-between gap-1 mb-1">
+                                <span class="text-xs font-bold text-amber-950">סל 2: מחוץ למשכנתא</span>
+                                <span class="text-[10px] font-semibold bg-amber-200/80 text-amber-950 px-2 py-0.5 rounded-full">מזומן / הלוואה</span>
+                            </div>
+                            <div id="out-basket2" class="text-lg font-extrabold text-amber-950 tabular-nums">543,355 ₪</div>
+                            <p class="text-[11px] text-amber-950/80 mt-1 leading-snug">
+                                מטבח, מיזוג, חצר, פרגולה, נגרות, תאורה וחשמל, מוצרי חשמל, ליווי, הצמדה ובלת"ם.
+                            </p>
+                        </div>
+                    </div>
+                    <div id="out-baskets-check" class="text-[11px] text-slate-500 text-center bg-slate-50 border border-slate-200/70 rounded-xl py-1.5 px-2.5 mb-5 tabular-nums">
+                        סל 1 + סל 2 = 1,472,955 ₪ (זהה לסה"כ העלות המשוערת)
+                    </div>
+
+                    <!-- כסף פנוי בצד (הון עצמי) -->
+                    <div class="mb-4">
+                        <div class="flex justify-between items-center text-sm mb-1">
+                            <label for="slider-equity" class="font-semibold text-slate-800">כסף פנוי שיש לכם בצד:</label>
+                            <span id="val-equity" class="font-bold text-slate-900 tabular-nums">350,000 ₪</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mb-2">מזומן או חסכונות נזילים. סדר הכיסוי: קודם ההון העצמי המינימלי לסל 1 ← אח"כ סל 2 ← ורק אם נשאר עודף, הוא מקטין עוד את המשכנתא.</p>
+                        <input type="range" id="slider-equity" min="0" max="1500000" step="25000" value="350000">
+                        <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                            <span>0 ₪</span>
+                            <span>750 אש"ח</span>
+                            <span>1.5 מיליון ₪</span>
+                        </div>
+                    </div>
+
+                    <!-- הון עצמי מינימלי במזומן שנדרש לסל 1 (קבוע על 25%) -->
+                    <div class="mb-4 bg-sky-50/60 border border-sky-200/80 rounded-2xl p-3.5">
+                        <div class="flex justify-between items-center gap-2 text-xs sm:text-sm mb-1">
+                            <div class="font-bold text-sky-950">הון עצמי מינימלי במזומן לסל 1 (קבוע):</div>
+                            <div class="text-left shrink-0 flex items-center gap-1.5">
+                                <span id="val-b1-equity-pct" class="inline-block bg-sky-700 text-white font-bold text-xs px-2 py-0.5 rounded-lg tabular-nums">25%</span>
+                                <span id="out-b1-required-equity" class="font-extrabold text-sky-950 tabular-nums">232,400 ₪</span>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-sky-900/80 leading-relaxed">
+                            נדרשים 25% במזומן מתוך סל 1 כתנאי למשכנתא (ועד 75% במימון המשכנתא).
+                        </p>
+                    </div>
+
+                    <!-- תנאי המשכנתא (סל 1) -->
+                    <div class="grid grid-cols-2 gap-3 mb-5">
+                        <div>
+                            <div class="flex justify-between items-center gap-1 text-xs mb-1.5">
+                                <label for="slider-years" class="font-semibold text-slate-700 whitespace-nowrap">תקופת המשכנתא</label>
+                                <span id="val-years" class="font-bold text-slate-900 tabular-nums shrink-0 whitespace-nowrap">20 שנה</span>
+                            </div>
+                            <input type="range" id="slider-years" min="10" max="25" step="1" value="20">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center gap-1 text-xs mb-1.5">
+                                <label for="slider-rate" class="font-semibold text-slate-700 whitespace-nowrap">ריבית משכנתא</label>
+                                <span id="val-rate" class="font-bold text-slate-900 tabular-nums shrink-0 whitespace-nowrap">5.3%</span>
+                            </div>
+                            <input type="range" id="slider-rate" min="4.0" max="7.5" step="0.1" value="5.3">
+                        </div>
+                    </div>
+
+                    <!-- תוצאות ההחזרים -->
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+                        <div id="out-equity-allocation" class="text-[11px] text-slate-700 bg-white rounded-xl px-3 py-2 border border-slate-200/80 leading-relaxed tabular-nums">
+                            <strong>חלוקת הכסף הפנוי:</strong> 232,400 ₪ למינימום סל 1 ← 117,600 ₪ לסל 2.
+                        </div>
+
+                        <div id="b1-shortfall-row" class="hidden rounded-xl p-3 bg-rose-100 border border-rose-300 text-xs text-rose-950 leading-snug">
+                            <strong>חסר כסף אפילו למינימום של סל 1:</strong>
+                            חסרים <span id="out-b1-shortfall" class="font-extrabold tabular-nums">0 ₪</span> רק כדי להשלים את 25% ההון העצמי שנדרשים לקבלת המשכנתא (מתווסף להלוואה למטה).
+                        </div>
+
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="text-sm font-semibold text-slate-800">משכנתא (סל 1)</div>
+                                <div class="text-[11px] text-slate-500">סכום המשכנתא (דרך הקיבוץ / הבנק): <span id="out-housing-loan" class="font-bold text-slate-700 tabular-nums">697,200 ₪</span></div>
+                            </div>
+                            <span id="out-housing-monthly" class="text-sm sm:text-base font-bold text-slate-900 tabular-nums shrink-0">4,718 ₪ / חודש</span>
+                        </div>
+
+                        <div id="gap-loan-row" class="rounded-xl p-3 bg-rose-50 border border-rose-200 flex items-start justify-between gap-2">
+                            <div>
+                                <div id="gap-loan-title" class="text-xs font-bold text-rose-900">הלוואה רגילה וקצרה (פער לסל 2)</div>
+                                <div id="gap-loan-desc" class="text-[11px] text-rose-800/90 mt-0.5">
+                                    סכום ההלוואה: <span id="out-gap-loan" class="font-bold tabular-nums">425,755 ₪</span> (מחושב ל-7 שנים, 7% ריבית)
+                                </div>
+                            </div>
+                            <span id="out-gap-monthly" class="text-sm font-extrabold text-rose-800 tabular-nums shrink-0">6,426 ₪ / חודש</span>
+                        </div>
+
+                        <div id="gap-covered-row" class="hidden rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-snug">
+                            <strong>ההון העצמי של סל 1 וכל סל 2 מכוסים.</strong>
+                            <span id="out-equity-leftover"></span>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-200">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">החזר חודשי לבנק (משכנתא+הלוואה):</div>
+                                <div class="text-[11px] text-slate-500">משוער • לפני ביטוחים, מיסי קהילה והוצאות מחיה</div>
+                            </div>
+                            <span id="out-monthly-payment" class="text-2xl font-extrabold text-rose-700 tabular-nums shrink-0">11,144 ₪</span>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-xs">
+                            <span class="text-slate-500">סך הריבית לבנק (משכנתא+הלוואה):</span>
+                            <span id="out-total-interest" class="font-semibold text-slate-700 tabular-nums shrink-0">549,095 ₪</span>
+                        </div>
+                    </div>
+
+                    <!-- בדיקת עומס חודשי מול ההכנסה בפועל -->
+                    <div class="mt-4 pt-4 border-t border-slate-200/80">
+                        <div class="flex justify-between items-center text-sm mb-1">
+                            <label for="slider-income" class="font-semibold text-slate-800">הכנסה חודשית נטו של הבית:</label>
+                            <span id="val-income" class="font-bold text-slate-900 tabular-nums">22,000 ₪</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mb-2">הסכום שנכנס בפועל לבנק כל חודש (שני בני הזוג יחד).</p>
+                        <input type="range" id="slider-income" min="10000" max="45000" step="1000" value="22000">
+                        <div class="flex justify-between text-[11px] text-slate-400 mt-1 mb-3">
+                            <span>10,000 ₪</span>
+                            <span>27,000 ₪</span>
+                            <span>45,000 ₪</span>
+                        </div>
+
+                        <div id="income-status-box" class="rounded-2xl p-3 border bg-rose-50 border-rose-200">
+                            <div class="flex items-center justify-between gap-2 text-xs font-bold mb-1.5">
+                                <span class="text-slate-800">כמה מההכנסה הולך לבנק (משכנתא+הלוואה):</span>
+                                <span id="out-income-pct" class="tabular-nums text-rose-800 shrink-0">51%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-white/80 rounded-full overflow-hidden mb-1.5 border border-slate-200/60">
+                                <div id="out-income-bar" class="h-full rounded-full bg-rose-600 transition-all duration-300" style="width: 51%"></div>
+                            </div>
+                            <div id="out-income-status" class="text-xs font-semibold text-rose-900">
+                                גבוה מאוד – שווה לבדוק בזהירות אם זה לא כבד מדי.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="financing-warning-note" class="mt-4 text-[11px] text-slate-600 bg-slate-50/90 p-3 rounded-xl border border-slate-200/70 leading-relaxed">
+                        <strong>חשוב לדעת:</strong> הבנק לא נותן מראש כסף לרזרבת בלת"ם, ובבנייה ללא שיוך תנאי המשכנתא תלויים בהסכם של הקיבוץ מול הבנק (לרוב פחות גמישים ממשכנתא רגילה על דירה בטאבו).
+                    </div>
+                </section>
+
+            </div>
+        </div>
+
+        <!-- הערת שקיפות בתחתית העמוד -->
+        <footer class="mt-8 text-center text-xs text-slate-500 max-w-3xl mx-auto leading-relaxed">
+            המחשבון נועד להמחשה ולתכנון תקציבי ראשוני בלבד ואינו מהווה ייעוץ פיננסי או התחייבות מטעם הקיבוץ. נתוני הוותק מבוססים על מפתח 20.16 שנים (60,000 ₪ לשנה, מעודכן לסוף 2026), והאומדנים מבוססים על הצעות מחיר וניסיון שטח מבנייה דומה.
+        </footer>
+    </main>
+
+    <script>
+        /**
+         * קבועים מרכזיים מתוך מודל הדיור של קיבוץ שדות ים
+         * זכאות הוותק המלא (20.16 * 60,000 = 1,209,600 ש"ח) זהה בשתי השכונות.
+         */
+        const MAX_SENIORITY_YEARS = 20.16;
+        const POINT_VALUE_NIS = 60000;
+        const BASE_HOUSE_VALUE = Math.round(MAX_SENIORITY_YEARS * POINT_VALUE_NIS);
+
+        // תנאים משוערים להלוואה רגילה וקצרה (עבור פער מחוץ למשכנתא / חוסר בהון עצמי)
+        const SHORT_LOAN_YEARS = 7;
+        const SHORT_LOAN_RATE = 7.0;
+        // שיעור ההון העצמי המינימלי במזומן שנדרש לסל 1 (קבוע)
+        const B1_MIN_EQUITY_PCT = 25;
+
+        /**
+         * תצורת השכונות והמסלולים
+         */
+        const NEIGHBORHOOD_CONFIG = {
+            shunit: {
+                id: 'shunit',
+                name: 'שכונת השונית',
+                defaultMode: 'full',
+                modes: {
+                    full: {
+                        id: 'full',
+                        label: 'גמר פנים מלא (מוגדל)',
+                        shortLabel: 'גמר פנים מלא',
+                        badge: 'הנפוץ למשפחות',
+                        hasUpperFinish: true,
+                        tooltipTitle: 'מה זה "גמר פנים מלא" בשונית?',
+                        tooltipText: 'הקיבוץ בונה את שלד ומעטפת קומה א\', ואתם משלימים כבר במהלך הפרויקט את כל פנים הקומה (קירות, חדרי שינה, חדר רחצה, ריצוף, אינסטלציה וחשמל) כדי להיכנס לבית מוכן ומתפקד במלואו.',
+                        upperFloor: {
+                            min: 280000,
+                            max: 430000,
+                            presets: { minimal: 285000, realistic: 335000, upgraded: 390000 },
+                            note: '<strong>הערת שטח (שונית):</strong> קומה א\' בשונית גדולה וכוללת מרפסות גג נרחבות. בעוד שבמכרז קודם ההצעה הזולה ביותר עמדה על 255 אש"ח לסטנדרט מצומצם, במחירי 2026–2027 ובשטחי השונית האומדן הריאלי נע סביב <strong>320–360 אש"ח</strong> (ועלול לעלות עם 2 חדרי רחצה).'
+                        }
+                    },
+                    shell: {
+                        id: 'shell',
+                        label: 'מעטפת בלבד (ללא גמר)',
+                        shortLabel: 'מעטפת בלבד',
+                        badge: 'דחיית עלות',
+                        hasUpperFinish: false,
+                        tooltipTitle: 'מה זה "מעטפת בלבד" בשונית?',
+                        tooltipText: 'נכנסים לגור בקומת הקרקע בלבד (~120 מ"ר), וקומה א\' נמסרת כחלל בטון סגור מבחוץ עם חלונות חיצוניים – בלי קירות פנים, ריצוף, חשמל או מקלחת. מאפשר לדחות את הוצאת הגמר, אך תגורו בחלל קטן יותר עד שתשלימו אותה.',
+                        shellNotice: '<strong>שימו לב בבחירת "מעטפת בלבד":</strong> עלות גמר קומה א\' כרגע היא 0 ₪, אך עדיין תידרשו למלוא השלמת הוותק וההשלמות בקומת הקרקע (~120 מ"ר). בנוסף, השלמת גמרים בעתיד באופן פרטי (ללא כוח קנייה קבוצתי ובתוך בית מאוכלס) יקרה לרוב ב-<strong>25%–35%</strong> מביצועם כעת.'
+                    }
+                }
+            },
+            hayam: {
+                id: 'hayam',
+                name: 'שכונת הים',
+                defaultMode: 'full',
+                modes: {
+                    full: {
+                        id: 'full',
+                        label: 'עם קומה א\' מלאה (65.6 מ"ר)',
+                        shortLabel: 'קומה א\' מלאה (65.6 מ"ר)',
+                        badge: 'מקסימום חדרים',
+                        hasUpperFinish: true,
+                        tooltipTitle: 'מה כוללת "קומה א\' מלאה" בשכונת הים?',
+                        tooltipText: 'השלמת גמר פנים מלא של כל הקומה העליונה בשטח 65.6 מ"ר (לפי תוכניות המצגת) – כולל 3 חדרים/יחידת הורים, פינת משפחה וחדרי רחצה, בנוסף לקומת הקרקע (97 מ"ר).',
+                        upperFloor: {
+                            min: 255000,
+                            max: 390000,
+                            presets: { minimal: 255000, realistic: 300000, upgraded: 350000 },
+                            note: '<strong>הערת שטח (ים – מלאה):</strong> 255 אש"ח שיקף הצעת קבלן זולה במיוחד במכרז קודם לסטנדרט בסיסי. ההצעה השנייה עמדה כבר קרוב ל-300 אש"ח, ובמחירי 2026–2027 לקומה של 65.6 מ"ר האומדן הריאלי הוא <strong>290–330 אש"ח</strong>.'
+                        }
+                    },
+                    reduced: {
+                        id: 'reduced',
+                        label: 'עם קומה א\' מצומצמת (45.4 מ"ר)',
+                        shortLabel: 'קומה א\' מצומצמת (45.4 מ"ר)',
+                        badge: 'חיסכון ~100 אש"ח',
+                        hasUpperFinish: true,
+                        tooltipTitle: 'מה כוללת "קומה א\' מצומצמת" בשכונת הים?',
+                        tooltipText: 'אופציה ייעודית בשכונת הים שבה קומה א\' קטנה בכ-20 מ"ר (45.4 מ"ר במקום 65.6 מ"ר – 2 חדרים וחדר רחצה). חוסכת עשרות אלפי שקלים בגמר הקומה, במיזוג, בריצוף ובארונות.',
+                        upperFloor: {
+                            min: 195000,
+                            max: 310000,
+                            presets: { minimal: 200000, realistic: 235000, upgraded: 280000 },
+                            note: '<strong>הערת שטח (ים – מצומצמת):</strong> הקטנת הקומה העליונה מ-65.6 מ"ר ל-45.4 מ"ר מוזילה את עלות הגמרים בפרופורציה לשטח, אך חלק מעלויות התשתית, המדרגות וחדר הרחצה נותרות קבועות.'
+                        }
+                    },
+                    none: {
+                        id: 'none',
+                        label: 'בלי קומה א\' (קומת קרקע בלבד)',
+                        shortLabel: 'בלי קומה א\'',
+                        badge: 'תקציב מינימלי',
+                        hasUpperFinish: false,
+                        tooltipTitle: 'מה המשמעות של "בלי קומה א\'" בשכונת הים?',
+                        tooltipText: 'נכנסים למגורים בקומת הקרקע בלבד (97 מ"ר: חלל מגורים, ממ"ד וחדר הורים) ללא השלמת גמרים בקומה העליונה כרגע. מצמצם משמעותית את המשכנתא הנדרשת אך מגביל את מספר החדרים.',
+                        shellNotice: '<strong>שימו לב בבחירת "בלי קומה א\'":</strong> אין עלות גמרים לקומה עליונה כרגע, אך קומת הקרקע בים היא 97 מ"ר בלבד (2 חדרים כולל ממ"ד). אם תרצו להשלים את הקומה בעתיד באופן פרטי – העלות צפויה להיות גבוהה משמעותית מבנייה מרוכזת.'
+                    }
+                }
+            }
+        };
+
+        let selectedNeighborhoodId = 'shunit';
+        let selectedModeId = 'full';
+        let currentPreset = 'realistic';
+        let activeTooltipModeId = null;
+
+        /**
+         * סעיפי עלות הכרחיים (שלא כלולים במפרט הקיבוץ) – שייכים לסל 2 (מחוץ למשכנתא)
+         */
+        const mandatoryItems = [
+            {
+                id: 'kitchen',
+                title: 'מטבח (לאחר זיכוי קיבוץ)',
+                desc: 'הזיכוי מהקיבוץ נמוך (~14 אש"ח). לא כולל מוצרי חשמל; תלוי גודל, שיש וארונות עליונים.',
+                sizeSensitive: true,
+                sizeNote: {
+                    shunit: 'בשונית המטבח גדול יותר וכולל גם אזור מזווה סגור.',
+                    hayam: 'בים המטבח קומפקטי יותר (5.40–5.95 מ\' שיש בתוכנית).'
+                },
+                min: 35000,
+                max: 150000,
+                step: 5000,
+                value: 70000,
+                presetsByContext: {
+                    shunit_full: { minimal: 50000, realistic: 70000, upgraded: 115000 },
+                    shunit_shell: { minimal: 50000, realistic: 70000, upgraded: 115000 },
+                    hayam_full: { minimal: 45000, realistic: 65000, upgraded: 105000 },
+                    hayam_reduced: { minimal: 45000, realistic: 65000, upgraded: 105000 },
+                    hayam_none: { minimal: 45000, realistic: 65000, upgraded: 105000 }
+                }
+            },
+            {
+                id: 'ac',
+                title: 'מיזוג אוויר (צנרת, יחידות והתקנה)',
+                desc: 'מזגנים עיליים ל-2 קומות ~45–55 אש"ח; מזגן נסתר לסלון-מטבח מוסיף ~20 אש"ח.',
+                sizeSensitive: true,
+                sizeNote: {
+                    shunit: 'קומת קרקע של ~120 מ"ר (+23 מ"ר מהים) דורשת תפוקת קירור גבוהה יותר.',
+                    hayam: 'קומת קרקע 97 מ"ר מאפשרת מערכת מיזוג חסכונית יותר.'
+                },
+                min: 20000,
+                max: 90000,
+                step: 5000,
+                value: 55000,
+                presetsByContext: {
+                    shunit_full: { minimal: 40000, realistic: 55000, upgraded: 75000 },
+                    shunit_shell: { minimal: 25000, realistic: 35000, upgraded: 50000 },
+                    hayam_full: { minimal: 35000, realistic: 45000, upgraded: 65000 },
+                    hayam_reduced: { minimal: 30000, realistic: 40000, upgraded: 60000 },
+                    hayam_none: { minimal: 20000, realistic: 30000, upgraded: 45000 }
+                }
+            },
+            {
+                id: 'yard',
+                title: 'ריצוף מרפסות, פיתוח חצר ומחסן',
+                desc: 'ריצוף חוץ למרפסת/חצר (לא על הקיבוץ), גינון/השקיה בסיסי והצבת מחסן על משטח הבטון.',
+                sizeSensitive: true,
+                sizeNote: {
+                    shunit: 'בשונית שטחי מרפסת החזית והחצר רחבים יותר (צפיפות נמוכה יותר).',
+                    hayam: 'בים שטח המרפסת והמגרש מהודקים יותר (27 מ"ר מרפסת).'
+                },
+                min: 15000,
+                max: 75000,
+                step: 5000,
+                value: 35000,
+                presetsByContext: {
+                    shunit_full: { minimal: 20000, realistic: 35000, upgraded: 55000 },
+                    shunit_shell: { minimal: 20000, realistic: 35000, upgraded: 55000 },
+                    hayam_full: { minimal: 15000, realistic: 25000, upgraded: 45000 },
+                    hayam_reduced: { minimal: 15000, realistic: 25000, upgraded: 45000 },
+                    hayam_none: { minimal: 15000, realistic: 25000, upgraded: 45000 }
+                }
+            },
+            {
+                id: 'pergola',
+                title: 'קירוי והצללת פרגולות',
+                desc: 'במסגרת הבנייה מקבלים מסגרת עמודים בלבד; קירוי, הצללה והגנה מגשם על חשבון המשפחה.',
+                sizeSensitive: true,
+                sizeNote: {
+                    shunit: 'בשונית הפרגולה נמתחת לאורך חזית רחבה יותר.',
+                    hayam: 'בים מפתח הפרגולה צר יותר.'
+                },
+                min: 10000,
+                max: 45000,
+                step: 2500,
+                value: 20000,
+                presetsByContext: {
+                    shunit_full: { minimal: 12500, realistic: 20000, upgraded: 35000 },
+                    shunit_shell: { minimal: 12500, realistic: 20000, upgraded: 35000 },
+                    hayam_full: { minimal: 10000, realistic: 15000, upgraded: 27500 },
+                    hayam_reduced: { minimal: 10000, realistic: 15000, upgraded: 27500 },
+                    hayam_none: { minimal: 10000, realistic: 15000, upgraded: 27500 }
+                }
+            }
+        ];
+
+        /**
+         * סעיפי שדרוגים, שינויי דיירים וליווי
+         * חלוקת סלים: tiling_bath, aluminum, tenant_changes → סל 1 (למשכנתא); carpentry, electric, appliances_move, pro_guidance → סל 2 (מחוץ למשכנתא)
+         */
+        const upgradeItems = [
+            {
+                id: 'carpentry',
+                title: 'נגרות, ארונות קיר וחדרי רחצה',
+                desc: 'ארונות בגדים לחדרי השינה, ארון כניסה/שירות וארונות כיור למקלחות.',
+                sizeSensitive: true,
+                sizeNote: {
+                    shunit: 'כולל גם מבואת כניסה רחבה ומעברים שדורשים פתרונות אחסון מובנים.',
+                    hayam: 'מותאם למספר החדרים בפועל בקומה א\' ובקומת הקרקע.'
+                },
+                min: 15000,
+                max: 115000,
+                step: 5000,
+                value: 55000,
+                presetsByContext: {
+                    shunit_full: { minimal: 30000, realistic: 55000, upgraded: 90000 },
+                    shunit_shell: { minimal: 20000, realistic: 35000, upgraded: 60000 },
+                    hayam_full: { minimal: 25000, realistic: 50000, upgraded: 85000 },
+                    hayam_reduced: { minimal: 20000, realistic: 40000, upgraded: 70000 },
+                    hayam_none: { minimal: 15000, realistic: 30000, upgraded: 50000 }
+                }
+            },
+            {
+                id: 'tiling_bath',
+                title: 'שדרוג ריצוף, חיפויים וכלים סניטריים',
+                desc: 'השלמת כמויות, שדרוג אריחים וחדרי רחצה – כולל תוספת עבודת קבלן על אריחים גדולים.',
+                sizeSensitive: true,
+                sizeNote: {
+                    shunit: '+23 מ"ר ריצוף בקומת הקרקע + שירותי אורחים נוספים מגדילים כמויות וכלים סניטריים.',
+                    hayam: 'פחות מ"ר ריצוף וללא שירותי אורחים נפרדים בקומת הקרקע.'
+                },
+                min: 10000,
+                max: 85000,
+                step: 5000,
+                value: 45000,
+                presetsByContext: {
+                    shunit_full: { minimal: 20000, realistic: 45000, upgraded: 70000 },
+                    shunit_shell: { minimal: 15000, realistic: 30000, upgraded: 50000 },
+                    hayam_full: { minimal: 15000, realistic: 35000, upgraded: 60000 },
+                    hayam_reduced: { minimal: 15000, realistic: 30000, upgraded: 50000 },
+                    hayam_none: { minimal: 10000, realistic: 25000, upgraded: 40000 }
+                }
+            },
+            {
+                id: 'aluminum',
+                title: 'שדרוגי אלומיניום ופתחים',
+                desc: 'תריסי אור, קופסת תריס סמויה (אופן-ארט), רשתות ושדרוג פרופילים (רוב המשפחות סביב 30–35 אש"ח).',
+                sizeSensitive: true,
+                sizeNote: {
+                    shunit: 'חזית סלון-מטבח רחבה יותר (9.50 מ\') ויותר פתחים מעלים את עלות השדרוג.',
+                    hayam: 'חזית קומפקטית יותר (7.55 מ\') מקטינה את מ"ר האלומיניום.'
+                },
+                min: 0,
+                max: 65000,
+                step: 5000,
+                value: 35000,
+                presetsByContext: {
+                    shunit_full: { minimal: 20000, realistic: 35000, upgraded: 55000 },
+                    shunit_shell: { minimal: 15000, realistic: 30000, upgraded: 45000 },
+                    hayam_full: { minimal: 15000, realistic: 25000, upgraded: 45000 },
+                    hayam_reduced: { minimal: 15000, realistic: 25000, upgraded: 40000 },
+                    hayam_none: { minimal: 10000, realistic: 20000, upgraded: 35000 }
+                }
+            },
+            {
+                id: 'electric',
+                title: 'חשמל, תקשורת ותאורה',
+                desc: 'תוספת נקודות חשמל/תקשורת (המפרט הבסיסי דל בנקודות) + גופי תאורה לכל הבית.',
+                sizeSensitive: true,
+                sizeNote: {
+                    shunit: 'שטח גדול יותר ומעברים היקפיים דורשים יותר נקודות מאור ותקשורת.',
+                    hayam: 'שטח קומפקטי יותר דורש פחות תוספת נקודות.'
+                },
+                min: 7500,
+                max: 50000,
+                step: 2500,
+                value: 25000,
+                presetsByContext: {
+                    shunit_full: { minimal: 15000, realistic: 25000, upgraded: 40000 },
+                    shunit_shell: { minimal: 10000, realistic: 17500, upgraded: 27500 },
+                    hayam_full: { minimal: 12500, realistic: 20000, upgraded: 35000 },
+                    hayam_reduced: { minimal: 10000, realistic: 17500, upgraded: 30000 },
+                    hayam_none: { minimal: 7500, realistic: 15000, upgraded: 25000 }
+                }
+            },
+            {
+                id: 'tenant_changes',
+                title: 'שינויי דיירים (חלוקה פנימית / רחצה)',
+                desc: 'הזזת קירות, התאמות אינסטלציה או הוספת חדר רחצה שני בקומה א׳ (מייקר משמעותית).',
+                sizeSensitive: false,
+                min: 0,
+                max: 80000,
+                step: 5000,
+                value: 25000,
+                presetsByContext: {
+                    shunit_full: { minimal: 0, realistic: 25000, upgraded: 55000 },
+                    shunit_shell: { minimal: 0, realistic: 10000, upgraded: 25000 },
+                    hayam_full: { minimal: 0, realistic: 20000, upgraded: 50000 },
+                    hayam_reduced: { minimal: 0, realistic: 15000, upgraded: 40000 },
+                    hayam_none: { minimal: 0, realistic: 10000, upgraded: 25000 }
+                }
+            },
+            {
+                id: 'appliances_move',
+                title: 'מוצרי חשמל, מקלחונים, וילונות ומעבר',
+                desc: 'מקלחוני זכוכית, תנור/כיריים/מדיח, וילונות, אבזור משלים והובלה.',
+                sizeSensitive: false,
+                min: 10000,
+                max: 60000,
+                step: 5000,
+                value: 25000,
+                presetsByContext: {
+                    shunit_full: { minimal: 15000, realistic: 25000, upgraded: 45000 },
+                    shunit_shell: { minimal: 15000, realistic: 25000, upgraded: 40000 },
+                    hayam_full: { minimal: 15000, realistic: 25000, upgraded: 45000 },
+                    hayam_reduced: { minimal: 15000, realistic: 25000, upgraded: 40000 },
+                    hayam_none: { minimal: 15000, realistic: 25000, upgraded: 40000 }
+                }
+            },
+            {
+                id: 'pro_guidance',
+                title: 'ליווי מקצועי (מעצבת / ייעוץ משכנתא / בדק בית)',
+                desc: 'ליווי עיצוב פנים מלא נע סביב 30–50 אש"ח; גם ללא מעצבת יש ייעוץ משכנתא ובדק בית.',
+                sizeSensitive: false,
+                min: 0,
+                max: 65000,
+                step: 5000,
+                value: 25000,
+                presetsByContext: {
+                    shunit_full: { minimal: 5000, realistic: 25000, upgraded: 50000 },
+                    shunit_shell: { minimal: 5000, realistic: 15000, upgraded: 35000 },
+                    hayam_full: { minimal: 5000, realistic: 25000, upgraded: 50000 },
+                    hayam_reduced: { minimal: 5000, realistic: 20000, upgraded: 45000 },
+                    hayam_none: { minimal: 5000, realistic: 15000, upgraded: 35000 }
+                }
+            }
+        ];
+
+        function formatNIS(num) {
+            return Math.round(num).toLocaleString('he-IL') + ' ₪';
+        }
+
+        function getContextKey() {
+            return `${selectedNeighborhoodId}_${selectedModeId}`;
+        }
+
+        function renderNeighborhoodAndModes() {
+            const cfg = NEIGHBORHOOD_CONFIG[selectedNeighborhoodId];
+            const modesList = Object.values(cfg.modes);
+
+            document.getElementById('mode-selector-title').textContent = `בחירת מסלול בנייה – ${cfg.name}:`;
+
+            const container = document.getElementById('mode-buttons-container');
+            container.className = modesList.length === 3
+                ? 'grid grid-cols-1 sm:grid-cols-3 gap-2.5'
+                : 'grid grid-cols-1 sm:grid-cols-2 gap-2.5';
+
+            container.innerHTML = '';
+            modesList.forEach(mode => {
+                const isSelected = mode.id === selectedModeId;
+                const btn = document.createElement('div');
+                btn.setAttribute('role', 'button');
+                btn.setAttribute('tabindex', '0');
+                btn.onclick = () => setBuildMode(mode.id);
+                btn.onkeydown = (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setBuildMode(mode.id);
+                    }
+                };
+
+                btn.className = isSelected
+                    ? 'relative flex items-center justify-between gap-2 p-3 rounded-xl border-2 border-sky-700 bg-sky-50/70 text-slate-900 cursor-pointer transition-all shadow-sm'
+                    : 'relative flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer transition-all';
+
+                btn.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="text-xs sm:text-sm font-bold leading-snug ${isSelected ? 'text-sky-950' : 'text-slate-800'}">${mode.label}</div>
+                        <span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${isSelected ? 'bg-sky-700 text-white' : 'bg-slate-100 text-slate-500'}">
+                            ${mode.badge}
+                        </span>
+                    </div>
+                    <button type="button"
+                        aria-label="הסבר על ${mode.label}"
+                        title="הסבר על המסלול"
+                        onclick="event.stopPropagation(); toggleModeTooltip('${mode.id}')"
+                        onmouseenter="previewModeTooltip('${mode.id}')"
+                        onmouseleave="resetTooltipPreview()"
+                        class="no-print w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 transition-colors ${isSelected ? 'bg-sky-200/80 text-sky-900 hover:bg-sky-300' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                        ?
+                    </button>
+                `;
+                container.appendChild(btn);
+            });
+
+            renderModeTooltip(activeTooltipModeId, Boolean(activeTooltipModeId));
+
+            const quickSwitch = document.getElementById('section2-quick-switch');
+            quickSwitch.innerHTML = '';
+            modesList.forEach(mode => {
+                const isSelected = mode.id === selectedModeId;
+                const qBtn = document.createElement('button');
+                qBtn.type = 'button';
+                qBtn.onclick = () => setBuildMode(mode.id);
+                qBtn.className = isSelected
+                    ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-700 text-white shadow-sm'
+                    : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100';
+                qBtn.textContent = mode.shortLabel;
+                quickSwitch.appendChild(qBtn);
+            });
+
+            document.getElementById('section2-active-mode-label').textContent = cfg.modes[selectedModeId].label;
+            document.getElementById('summary-neighborhood-label').textContent = `אומדן כולל – ${cfg.name} (${cfg.modes[selectedModeId].shortLabel})`;
+        }
+
+        function renderModeTooltip(modeId, isPinned = false) {
+            const box = document.getElementById('mode-tooltip-box');
+            if (!box) return;
+
+            if (!modeId) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            const cfg = NEIGHBORHOOD_CONFIG[selectedNeighborhoodId];
+            const mode = cfg.modes[modeId];
+            if (!mode) return;
+
+            box.className = 'mt-3 rounded-xl p-3.5 border text-xs leading-relaxed transition-all tooltip-animate bg-slate-900 border-slate-800 text-slate-100 shadow-md';
+            box.innerHTML = `
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-start gap-2">
+                        <svg class="w-4 h-4 mt-0.5 shrink-0 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <div>
+                            <div class="font-bold mb-0.5 text-white">${mode.tooltipTitle}</div>
+                            <p>${mode.tooltipText}</p>
+                        </div>
+                    </div>
+                    ${isPinned ? `<button type="button" onclick="closeModeTooltip()" class="text-slate-400 hover:text-white text-sm font-bold px-1 shrink-0" aria-label="סגור הסבר">✕</button>` : ''}
+                </div>
+            `;
+        }
+
+        function toggleModeTooltip(modeId) {
+            activeTooltipModeId = (activeTooltipModeId === modeId) ? null : modeId;
+            renderModeTooltip(activeTooltipModeId, Boolean(activeTooltipModeId));
+        }
+
+        function previewModeTooltip(modeId) {
+            if (!activeTooltipModeId) {
+                renderModeTooltip(modeId, false);
+            }
+        }
+
+        function resetTooltipPreview() {
+            if (!activeTooltipModeId) {
+                renderModeTooltip(null, false);
+            }
+        }
+
+        function closeModeTooltip() {
+            activeTooltipModeId = null;
+            renderModeTooltip(null, false);
+        }
+
+        function renderSliderGroup(items, containerId, accentColorClass) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+
+            items.forEach(item => {
+                const sizeNoteHtml = (item.sizeSensitive && item.sizeNote && item.sizeNote[selectedNeighborhoodId])
+                    ? `<div class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-sky-800 bg-sky-50 border border-sky-200/70 px-2 py-0.5 rounded-md">
+                           <span>📐</span><span>${item.sizeNote[selectedNeighborhoodId]}</span>
+                       </div>`
+                    : '';
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'pb-4 border-b border-slate-100 last:border-b-0 last:pb-0';
+                wrapper.innerHTML = `
+                    <div class="flex justify-between items-start gap-3 mb-1.5">
+                        <div>
+                            <label for="slider-${item.id}" class="text-sm font-bold text-slate-800 block">${item.title}</label>
+                            <p class="text-xs text-slate-500 mt-0.5 leading-snug">${item.desc}</p>
+                            ${sizeNoteHtml}
+                        </div>
+                        <span id="val-${item.id}" class="text-sm sm:text-base font-bold ${accentColorClass} tabular-nums shrink-0 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/70">
+                            ${formatNIS(item.value)}
+                        </span>
+                    </div>
+                    <input type="range" id="slider-${item.id}" min="${item.min}" max="${item.max}" step="${item.step}" value="${item.value}" class="mt-1.5">
+                    <div class="flex justify-between text-[11px] text-slate-400 mt-1 tabular-nums">
+                        <span>${formatNIS(item.min)}</span>
+                        <span>${formatNIS(item.max)}</span>
+                    </div>
+                `;
+                container.appendChild(wrapper);
+
+                const sliderEl = document.getElementById(`slider-${item.id}`);
+                sliderEl.addEventListener('input', (e) => {
+                    item.value = parseFloat(e.target.value);
+                    document.getElementById(`val-${item.id}`).textContent = formatNIS(item.value);
+                    clearActivePresets();
+                    recalculateAll();
+                });
+            });
+        }
+
+        function syncUpperFloorSection(presetLevel) {
+            const cfg = NEIGHBORHOOD_CONFIG[selectedNeighborhoodId];
+            const mode = cfg.modes[selectedModeId];
+            const slider = document.getElementById('slider-upper-floor');
+            const controls = document.getElementById('upper-floor-controls');
+            const shellNotice = document.getElementById('upper-floor-shell-notice');
+
+            if (mode.hasUpperFinish) {
+                controls.classList.remove('hidden');
+                shellNotice.classList.add('hidden');
+
+                slider.min = mode.upperFloor.min;
+                slider.max = mode.upperFloor.max;
+                slider.value = mode.upperFloor.presets[presetLevel || 'realistic'];
+
+                document.getElementById('upper-floor-min-label').textContent = `בסיסי מאוד (${Math.round(mode.upperFloor.min / 1000)} אש"ח)`;
+                document.getElementById('upper-floor-max-label').textContent = `תלוי מכרז ושינויים (עד ${Math.round(mode.upperFloor.max / 1000)} אש"ח)`;
+                document.getElementById('upper-floor-note').innerHTML = mode.upperFloor.note;
+            } else {
+                controls.classList.add('hidden');
+                shellNotice.classList.remove('hidden');
+                shellNotice.innerHTML = mode.shellNotice;
+            }
+        }
+
+        function setNeighborhood(id) {
+            selectedNeighborhoodId = id;
+            selectedModeId = NEIGHBORHOOD_CONFIG[id].defaultMode;
+            activeTooltipModeId = null;
+
+            const btnShunit = document.getElementById('btn-shunit');
+            const btnHayam = document.getElementById('btn-hayam');
+
+            if (id === 'shunit') {
+                btnShunit.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm';
+                btnHayam.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:text-white';
+            } else {
+                btnHayam.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm';
+                btnShunit.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:text-white';
+            }
+
+            renderNeighborhoodAndModes();
+            applyPreset(currentPreset || 'realistic', true);
+        }
+
+        function setBuildMode(modeId) {
+            const cfg = NEIGHBORHOOD_CONFIG[selectedNeighborhoodId];
+            if (!cfg.modes[modeId]) return;
+
+            selectedModeId = modeId;
+            activeTooltipModeId = null;
+            renderNeighborhoodAndModes();
+            applyPreset(currentPreset || 'realistic', true);
+        }
+
+        function clearActivePresets() {
+            currentPreset = null;
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.className = 'preset-btn px-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all text-center';
+            });
+        }
+
+        function applyPreset(level, reRenderItems = false) {
+            clearActivePresets();
+            currentPreset = level;
+            const activeBtn = document.getElementById(`preset-${level}`);
+            if (activeBtn) {
+                activeBtn.className = 'preset-btn px-3 py-2.5 rounded-xl border-2 border-slate-900 bg-slate-900 text-white text-xs sm:text-sm font-semibold transition-all text-center shadow-sm';
+            }
+
+            syncUpperFloorSection(level);
+
+            const ctxKey = getContextKey();
+            [...mandatoryItems, ...upgradeItems].forEach(item => {
+                const ctxPresets = item.presetsByContext[ctxKey] || item.presetsByContext.shunit_full;
+                item.value = ctxPresets[level];
+                if (!reRenderItems) {
+                    const slider = document.getElementById(`slider-${item.id}`);
+                    const label = document.getElementById(`val-${item.id}`);
+                    if (slider) slider.value = item.value;
+                    if (label) label.textContent = formatNIS(item.value);
+                }
+            });
+
+            if (reRenderItems) {
+                renderSliderGroup(mandatoryItems, 'mandatory-items-container', 'text-indigo-900');
+                renderSliderGroup(upgradeItems, 'upgrade-items-container', 'text-violet-900');
+            }
+
+            const indexPresets = { minimal: 3, realistic: 5, upgraded: 6.5 };
+            const bufferPresets = { minimal: 10, realistic: 15, upgraded: 15 };
+            document.getElementById('slider-indexation').value = indexPresets[level];
+            document.getElementById('slider-buffer').value = bufferPresets[level];
+
+            recalculateAll();
+        }
+
+        /**
+         * חישוב החזר חודשי בשיטת שפיצר
+         */
+        function calculateMonthlyMortgage(principal, annualRatePercent, years) {
+            if (principal <= 0) return { monthly: 0, totalInterest: 0 };
+            const monthlyRate = (annualRatePercent / 100) / 12;
+            const totalMonths = years * 12;
+
+            if (monthlyRate === 0) {
+                return { monthly: principal / totalMonths, totalInterest: 0 };
+            }
+
+            const factor = Math.pow(1 + monthlyRate, totalMonths);
+            const monthly = principal * ((monthlyRate * factor) / (factor - 1));
+            const totalPaid = monthly * totalMonths;
+            const totalInterest = Math.max(0, totalPaid - principal);
+            return { monthly, totalInterest };
+        }
+
+        /**
+         * חישוב מחדש של כל הסעיפים, הסלים, הסיכום הראשי והחזרי המימון
+         * כל הסכומים מעוגלים לשקלים שלמים כדי שסל 1 + סל 2 = סה"כ העלות במדויק.
+         */
+        function recalculateAll() {
+            try {
+                const cfg = NEIGHBORHOOD_CONFIG[selectedNeighborhoodId];
+                const mode = cfg.modes[selectedModeId];
+
+                // 1. השלמת ותק לקיבוץ
+                let seniorityYears = parseFloat(document.getElementById('slider-seniority').value);
+                if (isNaN(seniorityYears)) seniorityYears = 0;
+                seniorityYears = Math.min(MAX_SENIORITY_YEARS, Math.max(0, seniorityYears));
+
+                const missingYears = Math.max(0, MAX_SENIORITY_YEARS - seniorityYears);
+                const entitlement = Math.round(seniorityYears * POINT_VALUE_NIS);
+                const seniorityCost = Math.round(missingYears * POINT_VALUE_NIS);
+
+                document.getElementById('out-seniority-cost').textContent = formatNIS(seniorityCost);
+                document.getElementById('out-entitlement').textContent = formatNIS(entitlement);
+                document.getElementById('out-missing-years').textContent = missingYears.toFixed(2).replace(/\.00$/, '');
+                document.getElementById('out-base-house').textContent = formatNIS(BASE_HOUSE_VALUE);
+
+                // 2. גמרים קומה א'
+                const upperFloorCost = mode.hasUpperFinish
+                    ? Math.round(parseFloat(document.getElementById('slider-upper-floor').value) || 0)
+                    : 0;
+                document.getElementById('out-upper-floor').textContent = formatNIS(upperFloorCost);
+
+                // 3. עלויות הכרחיות (חובה)
+                const mandatoryTotal = Math.round(mandatoryItems.reduce((sum, item) => sum + (item.value || 0), 0));
+                document.getElementById('out-mandatory-total').textContent = formatNIS(mandatoryTotal);
+
+                // 4. שדרוגים, שינויי דיירים וליווי
+                const upgradesTotal = Math.round(upgradeItems.reduce((sum, item) => sum + (item.value || 0), 0));
+                document.getElementById('out-upgrades-total').textContent = formatNIS(upgradesTotal);
+
+                // 5. הצמדה למדד ורזרבת בלת"מים
+                const indexPct = parseFloat(document.getElementById('slider-indexation').value) || 0;
+                const bufferPct = parseFloat(document.getElementById('slider-buffer').value) || 0;
+
+                const indexationCost = Math.round((seniorityCost + upperFloorCost) * (indexPct / 100));
+                const subtotalBeforeBuffer = seniorityCost + upperFloorCost + mandatoryTotal + upgradesTotal + indexationCost;
+                const bufferCost = Math.round(subtotalBeforeBuffer * (bufferPct / 100));
+                const riskTotal = indexationCost + bufferCost;
+
+                document.getElementById('val-indexation-pct').textContent = `${indexPct.toFixed(1).replace(/\.0$/, '')}%`;
+                document.getElementById('out-indexation-cost').textContent = formatNIS(indexationCost);
+                document.getElementById('val-buffer-pct').textContent = `${Math.round(bufferPct)}%`;
+                document.getElementById('out-buffer-cost').textContent = formatNIS(bufferCost);
+                document.getElementById('out-risk-total').textContent = formatNIS(riskTotal);
+
+                // סה"כ עלות משוערת למשפחה
+                const grandTotal = seniorityCost + upperFloorCost + mandatoryTotal + upgradesTotal + riskTotal;
+
+                // עדכון כרטיס הסיכום הראשי והסרגל העליון במובייל
+                const seniorityFormatted = seniorityYears.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+                document.getElementById('summary-seniority-badge').textContent = `ותק: ${seniorityFormatted} שנים`;
+                document.getElementById('out-grand-total').textContent = formatNIS(grandTotal);
+                document.getElementById('mobile-grand-total').textContent = formatNIS(grandTotal);
+
+                document.getElementById('sum-seniority').textContent = formatNIS(seniorityCost);
+                document.getElementById('sum-upper').textContent = formatNIS(upperFloorCost);
+                document.getElementById('sum-mandatory').textContent = formatNIS(mandatoryTotal);
+                document.getElementById('sum-upgrades').textContent = formatNIS(upgradesTotal);
+                document.getElementById('sum-risk').textContent = formatNIS(riskTotal);
+
+                // עדכון גרף ההתפלגות
+                if (grandTotal > 0) {
+                    document.getElementById('bar-seniority').style.width = `${(seniorityCost / grandTotal) * 100}%`;
+                    document.getElementById('bar-upper').style.width = `${(upperFloorCost / grandTotal) * 100}%`;
+                    document.getElementById('bar-mandatory').style.width = `${(mandatoryTotal / grandTotal) * 100}%`;
+                    document.getElementById('bar-upgrades').style.width = `${(upgradesTotal / grandTotal) * 100}%`;
+                    document.getElementById('bar-risk').style.width = `${(riskTotal / grandTotal) * 100}%`;
+                } else {
+                    ['bar-seniority', 'bar-upper', 'bar-mandatory', 'bar-upgrades', 'bar-risk'].forEach(id => {
+                        document.getElementById(id).style.width = '0%';
+                    });
+                }
+
+                // 6. פיצול לשני סלי מימון (מחלק בצורה מדויקת את כל העלות ללא כפילויות וללא חסרים)
+                const getUpgradeVal = (id) => Math.round(upgradeItems.find(i => i.id === id)?.value || 0);
+
+                // סל 1: הוצאות שלרוב עוברות דרך הקיבוץ / חוזה הקבלן ויכולות להיכנס למשכנתא
+                const housingEligibleUpgrades = getUpgradeVal('tiling_bath') + getUpgradeVal('aluminum') + getUpgradeVal('tenant_changes');
+                const basket1Total = seniorityCost + upperFloorCost + housingEligibleUpgrades;
+
+                // סל 2: הוצאות מחוץ למשכנתא + הצמדה ורזרבת בלת"ם
+                const outsideUpgrades = getUpgradeVal('carpentry') + getUpgradeVal('electric') + getUpgradeVal('appliances_move') + getUpgradeVal('pro_guidance');
+                const basket2Total = mandatoryTotal + outsideUpgrades + riskTotal;
+
+                document.getElementById('out-basket1').textContent = formatNIS(basket1Total);
+                document.getElementById('out-basket2').textContent = formatNIS(basket2Total);
+                document.getElementById('out-baskets-check').textContent =
+                    `סל 1 + סל 2 = ${formatNIS(basket1Total + basket2Total)} (זהה לסה"כ העלות המשוערת)`;
+
+                // נתוני מימון והון עצמי נזיל
+                const equity = Math.round(parseFloat(document.getElementById('slider-equity').value) || 0);
+                const loanYears = parseInt(document.getElementById('slider-years').value, 10) || 20;
+                const annualRate = parseFloat(document.getElementById('slider-rate').value) || 5.3;
+
+                // הון עצמי מינימלי במזומן שנדרש עבור סל 1 – קבוע על 25%
+                const b1RequiredEquity = Math.round(basket1Total * (B1_MIN_EQUITY_PCT / 100));
+                const maxHousingLoan = Math.max(0, basket1Total - b1RequiredEquity);
+
+                document.getElementById('val-equity').textContent = formatNIS(equity);
+                document.getElementById('val-b1-equity-pct').textContent = `${B1_MIN_EQUITY_PCT}%`;
+                document.getElementById('out-b1-required-equity').textContent = formatNIS(b1RequiredEquity);
+                document.getElementById('val-years').textContent = `${loanYears} שנה`;
+                document.getElementById('val-rate').textContent = `${annualRate.toFixed(1)}%`;
+
+                // סדר כיסוי הכסף הפנוי:
+                // 1) קודם משריינים את ההון העצמי המינימלי לסל 1.
+                // 2) מה שנשאר עובר לכיסוי סל 2.
+                // 3) רק אם נשאר עודף אחרי סל 2, הוא מקטין עוד את המשכנתא (סל 1).
+                const equityToB1Min = Math.min(equity, b1RequiredEquity);
+                const b1EquityShortfall = Math.max(0, b1RequiredEquity - equity);
+                const remainingAfterB1 = Math.max(0, equity - b1RequiredEquity);
+
+                const equityToB2 = Math.min(remainingAfterB1, basket2Total);
+                const b2Shortfall = Math.max(0, basket2Total - remainingAfterB1);
+                const extraEquityAfterB2 = Math.max(0, remainingAfterB1 - basket2Total);
+                const extraAppliedToB1 = Math.min(maxHousingLoan, extraEquityAfterB2);
+
+                const housingLoanNeeded = Math.max(0, maxHousingLoan - extraEquityAfterB2);
+                const gapLoanNeeded = b1EquityShortfall + b2Shortfall;
+
+                // שורת הסבר קצרה שמראה את חלוקת הכסף הפנוי בפועל
+                const allocationEl = document.getElementById('out-equity-allocation');
+                if (b1EquityShortfall > 0) {
+                    allocationEl.innerHTML =
+                        `<strong>חלוקת הכסף הפנוי:</strong> כל הסכום (${formatNIS(equity)}) מוקדש להון העצמי של סל 1, ועדיין חסרים <strong class="text-rose-700">${formatNIS(b1EquityShortfall)}</strong> • לסל 2 נשארים <strong>0 ₪</strong>.`;
+                } else if (extraAppliedToB1 > 0) {
+                    allocationEl.innerHTML =
+                        `<strong>חלוקת הכסף הפנוי:</strong> ${formatNIS(equityToB1Min)} למינימום סל 1 ← ${formatNIS(equityToB2)} לסל 2 ← עודף ${formatNIS(extraAppliedToB1)} להקטנת המשכנתא.`;
+                } else {
+                    allocationEl.innerHTML =
+                        `<strong>חלוקת הכסף הפנוי:</strong> ${formatNIS(equityToB1Min)} למינימום סל 1 ← ${formatNIS(equityToB2)} לסל 2.`;
+                }
+
+                // התראה מפורשת אם הכסף הפנוי לא מספיק אפילו להון העצמי של סל 1
+                const b1ShortfallRow = document.getElementById('b1-shortfall-row');
+                if (b1EquityShortfall > 0) {
+                    b1ShortfallRow.classList.remove('hidden');
+                    document.getElementById('out-b1-shortfall').textContent = formatNIS(b1EquityShortfall);
+                } else {
+                    b1ShortfallRow.classList.add('hidden');
+                }
+
+                const housingCalc = calculateMonthlyMortgage(housingLoanNeeded, annualRate, loanYears);
+                const gapCalc = calculateMonthlyMortgage(gapLoanNeeded, SHORT_LOAN_RATE, SHORT_LOAN_YEARS);
+
+                const combinedMonthly = housingCalc.monthly + gapCalc.monthly;
+                const combinedInterest = housingCalc.totalInterest + gapCalc.totalInterest;
+
+                document.getElementById('out-housing-loan').textContent = formatNIS(housingLoanNeeded);
+                document.getElementById('out-housing-monthly').textContent = `${formatNIS(housingCalc.monthly)} / חודש`;
+
+                const gapLoanRow = document.getElementById('gap-loan-row');
+                const gapCoveredRow = document.getElementById('gap-covered-row');
+                if (gapLoanNeeded > 0) {
+                    gapLoanRow.classList.remove('hidden');
+                    gapCoveredRow.classList.add('hidden');
+
+                    const gapTitleEl = document.getElementById('gap-loan-title');
+                    const gapDescEl = document.getElementById('gap-loan-desc');
+                    if (b1EquityShortfall > 0) {
+                        gapTitleEl.textContent = 'הלוואה רגילה וקצרה (פער כולל: סל 1 + סל 2)';
+                        gapDescEl.innerHTML = `סכום ההלוואה: <span id="out-gap-loan" class="font-bold tabular-nums">${formatNIS(gapLoanNeeded)}</span> (${formatNIS(b1EquityShortfall)} לסל 1 + ${formatNIS(b2Shortfall)} לסל 2 • מחושב ל-7 שנים, 7% ריבית)`;
+                    } else {
+                        gapTitleEl.textContent = 'הלוואה רגילה וקצרה (פער לסל 2)';
+                        gapDescEl.innerHTML = `סכום ההלוואה: <span id="out-gap-loan" class="font-bold tabular-nums">${formatNIS(gapLoanNeeded)}</span> (מחושב ל-7 שנים, 7% ריבית)`;
+                    }
+                    document.getElementById('out-gap-monthly').textContent = `${formatNIS(gapCalc.monthly)} / חודש`;
+                } else {
+                    gapLoanRow.classList.add('hidden');
+                    gapCoveredRow.classList.remove('hidden');
+                    const leftoverEl = document.getElementById('out-equity-leftover');
+                    if (housingLoanNeeded === 0) {
+                        leftoverEl.textContent = ' העודף מכסה גם את כל המשכנתא (אין צורך במשכנתא או בהלוואה כלל).';
+                    } else if (extraAppliedToB1 > 0) {
+                        leftoverEl.textContent = ` העודף (${formatNIS(extraAppliedToB1)}) מקטין עוד את המשכנתא. אין צורך בהלוואה נוספת.`;
+                    } else {
+                        leftoverEl.textContent = ' אין צורך בהלוואה נוספת.';
+                    }
+                }
+
+                document.getElementById('out-monthly-payment').textContent = formatNIS(combinedMonthly);
+                document.getElementById('mobile-monthly').textContent = `${formatNIS(combinedMonthly)} / חודש`;
+                document.getElementById('out-total-interest').textContent = formatNIS(combinedInterest);
+
+                // בדיקת עומס חודשי מול הכנסה נטו
+                const netIncome = parseFloat(document.getElementById('slider-income').value) || 22000;
+                document.getElementById('val-income').textContent = formatNIS(netIncome);
+
+                const incomePct = netIncome > 0 ? (combinedMonthly / netIncome) * 100 : 0;
+                const clampedBarPct = Math.min(100, Math.max(0, incomePct));
+
+                const statusBox = document.getElementById('income-status-box');
+                const pctEl = document.getElementById('out-income-pct');
+                const barEl = document.getElementById('out-income-bar');
+                const statusEl = document.getElementById('out-income-status');
+
+                pctEl.textContent = `${Math.round(incomePct)}%`;
+                barEl.style.width = `${clampedBarPct}%`;
+
+                if (combinedMonthly === 0) {
+                    statusBox.className = 'rounded-2xl p-3 border bg-emerald-50 border-emerald-200';
+                    pctEl.className = 'tabular-nums text-emerald-800 shrink-0';
+                    barEl.className = 'h-full rounded-full bg-emerald-600 transition-all duration-300';
+                    statusEl.className = 'text-xs font-semibold text-emerald-900';
+                    statusEl.textContent = 'אין צורך במשכנתא או בהלוואה – העסקה מכוסה מהכסף הפנוי.';
+                } else if (incomePct <= 30) {
+                    statusBox.className = 'rounded-2xl p-3 border bg-emerald-50 border-emerald-200';
+                    pctEl.className = 'tabular-nums text-emerald-800 shrink-0';
+                    barEl.className = 'h-full rounded-full bg-emerald-600 transition-all duration-300';
+                    statusEl.className = 'text-xs font-semibold text-emerald-900';
+                    statusEl.textContent = 'עומס סביר ביחס להכנסה.';
+                } else if (incomePct <= 38) {
+                    statusBox.className = 'rounded-2xl p-3 border bg-amber-50 border-amber-200';
+                    pctEl.className = 'tabular-nums text-amber-800 shrink-0';
+                    barEl.className = 'h-full rounded-full bg-amber-500 transition-all duration-300';
+                    statusEl.className = 'text-xs font-semibold text-amber-950';
+                    statusEl.textContent = 'לחוץ – יישאר פחות מרווח נשימה להוצאות שוטפות.';
+                } else {
+                    statusBox.className = 'rounded-2xl p-3 border bg-rose-50 border-rose-200';
+                    pctEl.className = 'tabular-nums text-rose-800 shrink-0';
+                    barEl.className = 'h-full rounded-full bg-rose-600 transition-all duration-300';
+                    statusEl.className = 'text-xs font-semibold text-rose-900';
+                    statusEl.textContent = 'גבוה מאוד – שווה לבדוק בזהירות אם זה לא כבד מדי.';
+                }
+
+                const warnEl = document.getElementById('financing-warning-note');
+                const lowEquityWarning = (b1EquityShortfall > 0)
+                    ? `<strong>אזהרה תזרימית:</strong> הכסף הפנוי לא מספיק כרגע אפילו להון העצמי המינימלי של ${B1_MIN_EQUITY_PCT}% מסל 1 (חסרים ${formatNIS(b1EquityShortfall)}). הדבר עלול למנוע אישור למשכנתא ללא מקור מזומן נוסף.<br>`
+                    : (equity < 100000 && grandTotal > equity)
+                        ? '<strong>שימו לב:</strong> בלי כסף פנוי מספק בצד, קשה מאוד לקבל אישור למשכנתא – ונדרש להביא כסף ראשון כבר בשלבי ההתחלה.<br>'
+                        : '';
+                warnEl.innerHTML = `${lowEquityWarning}<strong>חשוב לדעת:</strong> הבנק לא נותן מראש כסף לרזרבת בלת"ם, ובבנייה ללא שיוך תנאי המשכנתא תלויים בהסכם של הקיבוץ מול הבנק (לרוב פחות גמישים ממשכנתא רגילה על דירה בטאבו).`;
+            } catch (err) {
+                console.error('שגיאה בחישוב התקציב:', err);
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = message;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+
+        function fallbackCopyText(text) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.setAttribute('readonly', '');
+            textArea.style.position = 'fixed';
+            textArea.style.top = '-9999px';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(textArea);
+            return ok;
+        }
+
+        function copySummary() {
+            const cfg = NEIGHBORHOOD_CONFIG[selectedNeighborhoodId];
+            const mode = cfg.modes[selectedModeId];
+            const seniority = parseFloat(document.getElementById('slider-seniority').value).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+            const seniorityCost = document.getElementById('sum-seniority').textContent;
+            const upperCost = document.getElementById('sum-upper').textContent;
+            const mandatoryCost = document.getElementById('sum-mandatory').textContent;
+            const upgradesCost = document.getElementById('sum-upgrades').textContent;
+            const riskCost = document.getElementById('sum-risk').textContent;
+            const grandTotal = document.getElementById('out-grand-total').textContent;
+            const basket1 = document.getElementById('out-basket1').textContent;
+            const basket2 = document.getElementById('out-basket2').textContent;
+            const b1RequiredEquity = document.getElementById('out-b1-required-equity').textContent;
+            const housingLoan = document.getElementById('out-housing-loan').textContent;
+            const indexPct = parseFloat(document.getElementById('slider-indexation').value).toFixed(1).replace(/\.0$/, '');
+            const bufferPct = Math.round(parseFloat(document.getElementById('slider-buffer').value) || 0);
+            const monthly = document.getElementById('out-monthly-payment').textContent;
+            const incomePct = document.getElementById('out-income-pct').textContent;
+            const b1ShortfallHidden = document.getElementById('b1-shortfall-row').classList.contains('hidden');
+            const b1ShortfallNote = b1ShortfallHidden
+                ? ''
+                : `\n• שימו לב: חסרים ${document.getElementById('out-b1-shortfall').textContent} להשלמת המינימום למשכנתא (סל 1)`;
+            const gapLoanRowHidden = document.getElementById('gap-loan-row').classList.contains('hidden');
+            const gapLoanLine = gapLoanRowHidden
+                ? '• הלוואה רגילה וקצרה: לא נדרשת (מכוסה מהכסף הפנוי)'
+                : `• הלוואה רגילה וקצרה (7 שנים, 7% ריבית): ${document.getElementById('out-gap-loan').textContent}`;
+
+            const summaryText =
+`*אומדן תקציב בנייה – ${cfg.name} (${mode.label})*
+ותק משפחתי: ${seniority} שנים (מתוך 20.16 • זכאות זהה בשתי השכונות)
+
+• השלמת ותק לקיבוץ: ${seniorityCost}
+• גמרים קומה א': ${upperCost}
+• השלמות חובה (מטבח, מיזוג, חצר, פרגולה): ${mandatoryCost}
+• שדרוגים, נגרות, שינויי דיירים וליווי: ${upgradesCost}
+• הצמדה למדד (${indexPct}%) + רזרבת בלת"ם (${bufferPct}%): ${riskCost}
+
+*סה"כ עלות משוערת: ${grandTotal}*
+• סל 1 (למשכנתא): ${basket1} | הון עצמי מינימלי קבוע (${B1_MIN_EQUITY_PCT}%): ${b1RequiredEquity} | סכום המשכנתא: ${housingLoan}${b1ShortfallNote}
+• סל 2 (מחוץ למשכנתא): ${basket2}
+${gapLoanLine}
+*החזר חודשי לבנק (משכנתא+הלוואה): ${monthly} / חודש* (${incomePct} מההכנסה נטו שהוזנה)`;
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(summaryText)
+                        .then(() => showToast('סיכום התקציב הועתק! ניתן להדביק בווטסאפ'))
+                        .catch(() => {
+                            const ok = fallbackCopyText(summaryText);
+                            showToast(ok ? 'סיכום התקציב הועתק! ניתן להדביק בווטסאפ' : 'לא ניתן להעתיק אוטומטית בדפדפן זה');
+                        });
+                } else {
+                    const ok = fallbackCopyText(summaryText);
+                    showToast(ok ? 'סיכום התקציב הועתק! ניתן להדביק בווטסאפ' : 'לא ניתן להעתיק אוטומטית בדפדפן זה');
+                }
+            } catch (e) {
+                console.error('שגיאת העתקה:', e);
+                showToast('אירעה שגיאה בהעתקה');
+            }
+        }
+
+        function initApp() {
+            renderNeighborhoodAndModes();
+            applyPreset('realistic', true);
+
+            const sliderSeniority = document.getElementById('slider-seniority');
+            const numSeniority = document.getElementById('num-seniority');
+
+            sliderSeniority.addEventListener('input', () => {
+                numSeniority.value = parseFloat(sliderSeniority.value).toFixed(2).replace(/\.00$/, '');
+                recalculateAll();
+            });
+
+            numSeniority.addEventListener('input', () => {
+                let val = parseFloat(numSeniority.value);
+                if (isNaN(val)) val = 0;
+                if (val > MAX_SENIORITY_YEARS) val = MAX_SENIORITY_YEARS;
+                if (val < 0) val = 0;
+                sliderSeniority.value = val;
+                recalculateAll();
+            });
+
+            ['slider-upper-floor', 'slider-indexation', 'slider-buffer'].forEach(id => {
+                document.getElementById(id).addEventListener('input', () => {
+                    clearActivePresets();
+                    recalculateAll();
+                });
+            });
+
+            ['slider-equity', 'slider-years', 'slider-rate', 'slider-income'].forEach(id => {
+                document.getElementById(id).addEventListener('input', recalculateAll);
+            });
+
+            document.addEventListener('click', (e) => {
+                if (activeTooltipModeId && !e.target.closest('#mode-tooltip-box')) {
+                    closeModeTooltip();
+                }
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+    </script>
+</body>
+</html>
