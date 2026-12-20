@@ -176,7 +176,7 @@
     </header>
 
     <!-- סרגל סיכום עליון דביק בגלילה (במובייל בלבד – למניעת התנגשות עם ה-badge של Netlify) -->
-    <div class="no-print lg:hidden sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md text-white border-b border-slate-700/80 px-4 py-2.5 shadow-lg">
+    <div id="mobile-summary-bar" class="no-print lg:hidden sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md text-white border-b border-slate-700/80 px-4 py-2.5 shadow-lg">
         <div class="max-w-lg mx-auto grid grid-cols-2 items-end">
             <div class="pl-3 text-right">
                 <div class="text-[11px] text-slate-400 leading-tight mb-1">סה"כ עלות משוערת</div>
@@ -719,7 +719,8 @@
                 <div id="compare-empty" class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4">
                     עדיין לא נשמרו תרחישים. כוונו את הפרמטרים בטאב "מחשבון" ולחצו "שמור תרחיש", או טענו קובץ שיוצא בעבר.
                 </div>
-                <div id="compare-table-wrap" class="hidden overflow-x-auto">
+                <p id="compare-scroll-hint" class="hidden no-print text-[11px] text-slate-500 mb-2">יש עוד תרחישים - גללו את הטבלה הצידה.</p>
+                <div id="compare-table-wrap" class="hidden overflow-x-auto -mx-2 sm:mx-0">
                     <table id="compare-table" class="w-full text-sm border-collapse"></table>
                 </div>
             </section>
@@ -738,7 +739,7 @@
          * זכאות הוותק המלא (20.16 * 60,000 = 1,209,600 ש"ח) זהה בשתי השכונות.
          */
         // מספר גרסת הכלי - מוצג בתחתית העמוד, נכתב לקובץ הייצוא ונחשף ב-BudgetAPI.version
-        const APP_VERSION = '2.0.0';
+        const APP_VERSION = '2.0.1';
 
         const MAX_SENIORITY_YEARS = 20.16;
         const POINT_VALUE_NIS = 60000;
@@ -1911,6 +1912,8 @@
             const inactive = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
             document.getElementById('tab-btn-calculator').className = isCompare ? inactive : active;
             document.getElementById('tab-btn-compare').className = isCompare ? active : inactive;
+            // הסרגל הדביק מציג את המצב הנוכחי של המחשבון - לא רלוונטי בזמן השוואה
+            document.getElementById('mobile-summary-bar').classList.toggle('hidden', isCompare);
             if (isCompare) renderCompare();
         }
 
@@ -2006,6 +2009,7 @@
                 empty.classList.remove('hidden');
                 wrap.classList.add('hidden');
                 table.innerHTML = '';
+                updateCompareScrollHint();
                 return;
             }
             empty.classList.add('hidden');
@@ -2014,11 +2018,12 @@
             const nis = (n) => formatNIS(n);
             const pct = (n) => `${formatYears(n)}%`;
             const yrs = (n) => formatYears(n);
-            const cellBase = 'py-2 px-3 border-b border-slate-100 tabular-nums whitespace-nowrap text-center';
-            const labelBase = 'py-2 px-3 border-b border-slate-100 text-right font-medium text-slate-700 bg-white sticky right-0 whitespace-nowrap';
+            const cellBase = 'py-2 px-2 sm:px-3 border-b border-slate-100 tabular-nums text-center text-xs sm:text-sm';
+            // בסלולר עמודת התוויות צרה ונשברת לשורות, כדי להשאיר מקום לעמודות התרחישים
+            const labelBase = 'py-2 pl-2 pr-1 sm:px-3 border-b border-l border-slate-100 text-right font-medium text-slate-700 bg-white sticky right-0 z-10 text-xs sm:text-sm leading-snug w-28 min-w-[7rem] max-w-[7rem] sm:w-auto sm:min-w-0 sm:max-w-none sm:whitespace-nowrap';
 
             const sectionRow = (title) =>
-                `<tr><td colspan="${data.length + 1}" class="pt-5 pb-2 px-3 text-xs font-bold text-slate-500 border-b border-slate-200">${title}</td></tr>`;
+                `<tr><td colspan="${data.length + 1}" class="pt-5 pb-2 border-b border-slate-200"><span class="sticky right-0 inline-block pr-1 sm:px-3 text-xs font-bold text-slate-500">${title}</span></td></tr>`;
 
             // row: תווית, פונקציית ערך, עיצוב; opts.diff - הצגת הפרש מול התרחיש הראשון; opts.best - סימון הנמוך ביותר
             const row = (label, getter, fmt, opts = {}) => {
@@ -2035,15 +2040,17 @@
                     }
                     const best = (minVal !== null && val === minVal) ? ' bg-emerald-50 text-emerald-900 font-bold' : '';
                     const strong = opts.strong ? ' font-bold text-slate-900' : '';
-                    return `<td class="${cellBase}${strong}${best}">${escapeHtml(fmt ? fmt(val) : val)}${extra}</td>`;
+                    // מספרים לא נשברים; טקסט (שכונה, מסלול) נשבר לשורות כדי לא להרחיב את העמודה
+                    const wrapText = numeric ? ' whitespace-nowrap' : ' leading-snug';
+                    return `<td class="${cellBase}${wrapText}${strong}${best}">${escapeHtml(fmt ? fmt(val) : val)}${extra}</td>`;
                 }).join('');
                 return `<tr><td class="${labelBase}${opts.strong ? ' font-bold text-slate-900' : ''}">${escapeHtml(label)}</td>${cells}</tr>`;
             };
 
             const head = data.map(sc => `
-                <th class="py-2 px-3 border-b-2 border-slate-300 text-center align-top min-w-[150px]">
+                <th class="py-2 px-1.5 sm:px-3 border-b-2 border-slate-300 text-center align-top text-xs sm:text-sm min-w-[104px] sm:min-w-[150px]">
                     <div class="font-bold text-slate-900 break-words">${escapeHtml(sc.name)}</div>
-                    <div class="no-print flex items-center justify-center gap-1 mt-1.5">
+                    <div class="no-print flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-1 mt-1.5">
                         <button data-scenario-action="load" data-scenario-id="${escapeHtml(sc.id)}" class="px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">טען למחשבון</button>
                         <button data-scenario-action="rename" data-scenario-id="${escapeHtml(sc.id)}" class="px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">שנה שם</button>
                         <button data-scenario-action="delete" data-scenario-id="${escapeHtml(sc.id)}" class="px-2 py-1 rounded-lg border border-rose-200 text-[11px] font-semibold text-rose-700 hover:bg-rose-50">מחק</button>
@@ -2051,7 +2058,7 @@
                 </th>`).join('');
 
             const cfgOf = (sc) => NEIGHBORHOOD_CONFIG[sc.state.neighborhood];
-            let html = `<thead><tr><th class="py-2 px-3 border-b-2 border-slate-300 text-right text-xs text-slate-500 bg-white sticky right-0">סעיף</th>${head}</tr></thead><tbody>`;
+            let html = `<thead><tr><th class="py-2 pl-2 pr-1 sm:px-3 border-b-2 border-l border-slate-300 text-right text-xs text-slate-500 bg-white sticky right-0 z-10 w-28 min-w-[7rem] max-w-[7rem] sm:w-auto sm:min-w-0 sm:max-w-none">סעיף</th>${head}</tr></thead><tbody>`;
 
             html += sectionRow('תוצאות');
             html += row('סה"כ עלות משוערת', sc => sc.results.grandTotal, nis, { diff: true, best: true, strong: true });
@@ -2090,6 +2097,14 @@
 
             html += '</tbody>';
             table.innerHTML = html;
+            updateCompareScrollHint();
+        }
+
+        function updateCompareScrollHint() {
+            const wrap = document.getElementById('compare-table-wrap');
+            const hint = document.getElementById('compare-scroll-hint');
+            const overflows = !wrap.classList.contains('hidden') && wrap.scrollWidth > wrap.clientWidth + 1;
+            hint.classList.toggle('hidden', !overflows);
         }
 
         function buildExportData() {
@@ -2382,6 +2397,8 @@ ${gapLoanLine}
                     if (window.confirm(`למחוק את התרחיש "${sc.name}"?`)) deleteScenario(id);
                 }
             });
+
+            window.addEventListener('resize', updateCompareScrollHint);
 
             document.addEventListener('click', (e) => {
                 if (activeTooltipModeId && !e.target.closest('#mode-tooltip-box')) {
