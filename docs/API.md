@@ -59,7 +59,7 @@ BudgetAPI.compute(state)          // חישוב למצב כלשהו בלי לש�
 BudgetAPI.getConstants()          // MAX_SENIORITY_YEARS, POINT_VALUE_NIS, ...
 ```
 
-שדות עיקריים בתוצאות: `grandTotal`, `seniorityCost`, `upperFloorCost`, `mandatoryTotal`, `upgradesTotal`, `indexationCost`, `bufferCost`, `riskTotal`, `basket1Total`, `basket2Total`, `b1RequiredEquity`, `housingLoanNeeded`, `gapLoanNeeded`, `housingMonthly`, `gapMonthly`, `combinedMonthly`, `combinedInterest`, `incomePct`, `incomeStatus` (`none` / `ok` / `tight` / `high`).
+שדות עיקריים בתוצאות: `grossTotal` (עלות מלאה לפני חלק הקיבוץ), `kibbutzShare` (זכאות הוותק), `grandTotal` (נותר למשפחה להשלים, שווה ל-`grossTotal - kibbutzShare`), `equityUsed`, `loansTotal` (סכומם שווה ל-`grandTotal`), `seniorityCost`, `upperFloorCost`, `mandatoryTotal`, `upgradesTotal`, `indexationCost`, `bufferCost`, `riskTotal`, `basket1Total`, `basket2Total`, `b1RequiredEquity`, `housingLoanNeeded`, `gapLoanNeeded`, `housingMonthly`, `gapMonthly`, `combinedMonthly`, `combinedInterest`, `incomePct`, `incomeStatus` (`none` / `ok` / `tight` / `high`).
 
 `setState` ו-`compute` זורקים `Error` על שכונה או מסלול לא מוכרים.
 
@@ -91,7 +91,7 @@ BudgetAPI.importData(data)           // { scenarios: <count>, stateRestored: boo
 ```json
 {
   "app": "shunit-hayam-budget",
-  "appVersion": "2.0.0",
+  "appVersion": "2.1.0",
   "formatVersion": 1,
   "exportedAt": "2026-12-20T18:00:00.000Z",
   "current": { "neighborhood": "shunit", "mode": "full", "preset": "realistic", "basePreset": "realistic", "values": {}, "edited": [] },

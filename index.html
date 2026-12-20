@@ -467,6 +467,26 @@
                         <div class="text-[11px] text-slate-400 mt-1.5">כולל הצמדה למדד ורזרבת בלת"ם • שווה בדיוק לסל 1 + סל 2 למטה</div>
                     </div>
 
+                    <!-- חישוב: עלות מלאה פחות חלק הקיבוץ = מה שנותר למשפחה להשלים -->
+                    <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3.5 mb-5 text-sm space-y-1.5">
+                        <div class="text-[11px] font-bold text-slate-300 mb-1">כמה נשאר לכם להשלים אחרי חלק הקיבוץ</div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-slate-300">עלות מלאה של הבית והפרויקט</span>
+                            <span id="out-gross-total" class="font-bold text-white tabular-nums">2,192,955 ₪</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-slate-300">חלק הקיבוץ - זכאות ותק (<span id="out-kibbutz-years">12</span> שנים)</span>
+                            <span id="out-kibbutz-share" class="font-bold text-emerald-400 tabular-nums">- 720,000 ₪</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-700">
+                            <span class="font-bold text-white">נותר למשפחה להשלים</span>
+                            <span id="out-family-total" class="font-extrabold text-white tabular-nums">1,472,955 ₪</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 leading-snug pt-0.5">
+                            העלות המלאה = בסיס הבית בסטנדרט הקיבוץ (<span id="out-gross-base">1,209,600 ₪</span>) + כל התוספות, ההצמדה והבלת"ם. מתוך הנותר: <span id="out-family-cash">350,000 ₪</span> מהכסף הפנוי ו-<span id="out-family-loans">1,122,955 ₪</span> במשכנתא והלוואה.
+                        </div>
+                    </div>
+
                     <!-- גרף התפלגות אופקי -->
                     <div class="w-full h-3.5 rounded-full overflow-hidden flex bg-slate-800 mb-5">
                         <div id="bar-seniority" class="h-full bg-slate-400 transition-all duration-300" style="width: 33%" title="השלמת ותק"></div>
@@ -739,7 +759,7 @@
          * זכאות הוותק המלא (20.16 * 60,000 = 1,209,600 ש"ח) זהה בשתי השכונות.
          */
         // מספר גרסת הכלי - מוצג בתחתית העמוד, נכתב לקובץ הייצוא ונחשף ב-BudgetAPI.version
-        const APP_VERSION = '2.0.1';
+        const APP_VERSION = '2.1.0';
 
         const MAX_SENIORITY_YEARS = 20.16;
         const POINT_VALUE_NIS = 60000;
@@ -1673,6 +1693,11 @@
 
             const grandTotal = seniorityCost + upperFloorCost + mandatoryTotal + upgradesTotal + riskTotal;
 
+            // עלות מלאה של הבית והפרויקט לפני חלק הקיבוץ. חלק הקיבוץ הוא שווי הזכאות שנצברה בוותק,
+            // כך ש: עלות מלאה - חלק הקיבוץ = סה"כ שנותר למשפחה להשלים (grandTotal).
+            const kibbutzShare = entitlement;
+            const grossTotal = grandTotal + kibbutzShare;
+
             // 6. פיצול לשני סלי מימון. השיוך לסל נקבע במאפיין basket של כל פריט;
             // פריט ללא שיוך מפורש לסל 1 נכנס לסל 2, כך שסל 1 + סל 2 שווה תמיד לסה"כ העלות.
             const housingEligibleUpgrades = sumItems(upgradeItems.filter(i => i.basket === 1));
@@ -1701,6 +1726,10 @@
             const housingLoanNeeded = Math.max(0, maxHousingLoan - extraEquityAfterB2);
             const gapLoanNeeded = b1EquityShortfall + b2Shortfall;
 
+            // מקורות הכיסוי של החלק שנותר למשפחה: כסף פנוי שנוצל בפועל + סך ההלוואות
+            const loansTotal = housingLoanNeeded + gapLoanNeeded;
+            const equityUsed = grandTotal - loansTotal;
+
             const housingCalc = calculateMonthlyMortgage(housingLoanNeeded, annualRate, loanYears);
             const gapCalc = calculateMonthlyMortgage(gapLoanNeeded, SHORT_LOAN_RATE, SHORT_LOAN_YEARS);
 
@@ -1717,11 +1746,11 @@
 
             return {
                 seniorityYears, missingYears, entitlement, seniorityCost, upperFloorCost, mandatoryTotal, upgradesTotal,
-                indexPct, bufferPct, indexationCost, bufferCost, riskTotal, grandTotal,
+                indexPct, bufferPct, indexationCost, bufferCost, riskTotal, grandTotal, grossTotal, kibbutzShare,
                 basket1Total, basket2Total, equity, loanYears, annualRate, b1RequiredEquity, maxHousingLoan,
                 equityToB1Min, b1EquityShortfall, equityToB2, b2Shortfall, extraAppliedToB1,
                 housingLoanNeeded, gapLoanNeeded, housingMonthly, gapMonthly, combinedMonthly, combinedInterest,
-                netIncome, incomePct, incomeStatus
+                netIncome, incomePct, incomeStatus, equityUsed, loansTotal
             };
         }
 
@@ -1765,6 +1794,14 @@
                 document.getElementById('summary-seniority-badge').textContent = `ותק: ${formatYears(seniorityYears)} שנים`;
                 document.getElementById('out-grand-total').textContent = formatNIS(grandTotal);
                 document.getElementById('mobile-grand-total').textContent = formatNIS(grandTotal);
+
+                document.getElementById('out-gross-total').textContent = formatNIS(r.grossTotal);
+                document.getElementById('out-kibbutz-years').textContent = formatYears(seniorityYears);
+                document.getElementById('out-kibbutz-share').textContent = `- ${formatNIS(r.kibbutzShare)}`;
+                document.getElementById('out-family-total').textContent = formatNIS(grandTotal);
+                document.getElementById('out-gross-base').textContent = formatNIS(BASE_HOUSE_VALUE);
+                document.getElementById('out-family-cash').textContent = formatNIS(r.equityUsed);
+                document.getElementById('out-family-loans').textContent = formatNIS(r.loansTotal);
 
                 document.getElementById('sum-seniority').textContent = formatNIS(seniorityCost);
                 document.getElementById('sum-upper').textContent = formatNIS(upperFloorCost);
@@ -2061,7 +2098,9 @@
             let html = `<thead><tr><th class="py-2 pl-2 pr-1 sm:px-3 border-b-2 border-l border-slate-300 text-right text-xs text-slate-500 bg-white sticky right-0 z-10 w-28 min-w-[7rem] max-w-[7rem] sm:w-auto sm:min-w-0 sm:max-w-none">סעיף</th>${head}</tr></thead><tbody>`;
 
             html += sectionRow('תוצאות');
-            html += row('סה"כ עלות משוערת', sc => sc.results.grandTotal, nis, { diff: true, best: true, strong: true });
+            html += row('עלות מלאה של הבית והפרויקט', sc => sc.results.grossTotal, nis);
+            html += row('חלק הקיבוץ (זכאות ותק)', sc => sc.results.kibbutzShare, nis);
+            html += row('נותר למשפחה להשלים (סה"כ)', sc => sc.results.grandTotal, nis, { diff: true, best: true, strong: true });
             html += row('החזר חודשי לבנק', sc => sc.results.combinedMonthly, nis, { diff: true, best: true, strong: true });
             html += row('אחוז מההכנסה נטו', sc => sc.results.incomePct, pct);
             html += row('סך הריבית לבנק', sc => sc.results.combinedInterest, nis, { diff: true });
@@ -2315,7 +2354,9 @@
 • שדרוגים, נגרות, שינויי דיירים וליווי: ${upgradesCost}
 • הצמדה למדד (${indexPct}%) + רזרבת בלת"ם (${bufferPct}%): ${riskCost}
 
-*סה"כ עלות משוערת: ${grandTotal}*
+עלות מלאה של הבית והפרויקט: ${formatNIS(lastResults.grossTotal)}
+חלק הקיבוץ (זכאות ותק): ${formatNIS(lastResults.kibbutzShare)}
+*נותר למשפחה להשלים: ${grandTotal}*
 • סל 1 (למשכנתא): ${basket1} | הון עצמי מינימלי קבוע (${B1_MIN_EQUITY_PCT}%): ${b1RequiredEquity} | סכום המשכנתא: ${housingLoan}${b1ShortfallNote}
 • סל 2 (מחוץ למשכנתא): ${basket2}
 ${gapLoanLine}
