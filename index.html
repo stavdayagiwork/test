@@ -192,6 +192,26 @@
     <!-- תוכן ראשי -->
     <main class="max-w-6xl mx-auto px-4 sm:px-6 mt-6">
 
+        <!-- טאבים + שמירת תרחישים + ייצוא / טעינה מקובץ -->
+        <section class="no-print bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 mb-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex items-center bg-slate-100 p-1 rounded-xl self-start">
+                    <button id="tab-btn-calculator" onclick="showTab('calculator')" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm">מחשבון</button>
+                    <button id="tab-btn-compare" onclick="showTab('compare')" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">השוואת תרחישים (<span id="scenario-count">0</span>)</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="text" id="scenario-name" maxlength="40" placeholder="שם התרחיש (לא חובה)" aria-label="שם התרחיש"
+                        class="w-44 bg-white border border-slate-300 rounded-xl py-2 px-3 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    <button id="btn-save-scenario" onclick="saveScenarioFromUI()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-all">שמור תרחיש</button>
+                    <button id="btn-export" onclick="exportToFile()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all">ייצוא לקובץ</button>
+                    <button id="btn-import" onclick="document.getElementById('import-file').click()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all">טעינה מקובץ</button>
+                    <input type="file" id="import-file" accept=".json,application/json" class="hidden">
+                </div>
+            </div>
+        </section>
+
+        <div id="tab-calculator">
+
         <!-- כרטיס בחירת מסלול בנייה (מוד) + Tooltip בלחיצה/ריחוף -->
         <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 mb-5 print-break-avoid">
             <div>
@@ -684,9 +704,31 @@
             </div>
         </div>
 
+        </div><!-- /tab-calculator -->
+
+        <!-- טאב השוואת תרחישים -->
+        <div id="tab-compare" class="hidden">
+            <section class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">השוואת תרחישים</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">ההפרשים מחושבים מול התרחיש הראשון. הערך הנמוך ביותר בעלות הכוללת ובהחזר החודשי מסומן בירוק.</p>
+                    </div>
+                    <button onclick="window.print()" class="no-print px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all">הדפסה</button>
+                </div>
+                <div id="compare-empty" class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    עדיין לא נשמרו תרחישים. כוונו את הפרמטרים בטאב "מחשבון" ולחצו "שמור תרחיש", או טענו קובץ שיוצא בעבר.
+                </div>
+                <div id="compare-table-wrap" class="hidden overflow-x-auto">
+                    <table id="compare-table" class="w-full text-sm border-collapse"></table>
+                </div>
+            </section>
+        </div>
+
         <!-- הערת שקיפות בתחתית העמוד -->
         <footer class="mt-8 text-center text-xs text-slate-500 max-w-3xl mx-auto leading-relaxed">
             המחשבון נועד להמחשה ולתכנון תקציבי ראשוני בלבד ואינו מהווה ייעוץ פיננסי או התחייבות מטעם הקיבוץ. נתוני הוותק מבוססים על מפתח <span data-const="maxYears">20.16</span> שנים (<span data-const="pointValue">60,000</span> ₪ לשנה, מעודכן לסוף 2026), והאומדנים מבוססים על הצעות מחיר וניסיון שטח מבנייה דומה.
+            <div class="mt-2 text-[11px] text-slate-400 tabular-nums">גרסה <span id="app-version"></span></div>
         </footer>
     </main>
 
@@ -695,6 +737,9 @@
          * קבועים מרכזיים מתוך מודל הדיור של קיבוץ שדות ים
          * זכאות הוותק המלא (20.16 * 60,000 = 1,209,600 ש"ח) זהה בשתי השכונות.
          */
+        // מספר גרסת הכלי - מוצג בתחתית העמוד, נכתב לקובץ הייצוא ונחשף ב-BudgetAPI.version
+        const APP_VERSION = '2.0.0';
+
         const MAX_SENIORITY_YEARS = 20.16;
         const POINT_VALUE_NIS = 60000;
         const BASE_HOUSE_VALUE = Math.round(MAX_SENIORITY_YEARS * POINT_VALUE_NIS);
@@ -797,8 +842,32 @@
         let lastPresetLevel = 'realistic';
         // סימון כיוון ידני של סליידר גמר קומה א' (לסעיפים הסימון נשמר ב-item.userEdited)
         let upperFloorEdited = false;
-        // מקור האמת היחיד לשנות הוותק (הסליידר ושדה המספר רק מציגים אותו)
-        let seniorityYears = 12;
+        // מקור האמת היחיד לערכי הפרמטרים שאינם סעיפי עלות (הסליידרים ושדות ההקלדה רק מציגים אותם).
+        // ערכי סעיפי העלות נשמרים ב-item.value. הערכים ההתחלתיים נקראים מה-HTML ב-initApp.
+        const paramValues = { seniority: 12, upperFloor: 335000, indexation: 5, buffer: 15, equity: 350000, years: 20, rate: 5.3, income: 22000 };
+        const STATIC_PARAMS = [
+            { key: 'seniority', slider: 'slider-seniority', unit: 'שנים', label: 'שנות ותק' },
+            { key: 'upperFloor', slider: 'slider-upper-floor', unit: '₪', label: "גמרים קומה א'", clearsPreset: true },
+            { key: 'indexation', slider: 'slider-indexation', unit: '%', label: 'הצמדה למדד', clearsPreset: true },
+            { key: 'buffer', slider: 'slider-buffer', unit: '%', label: 'רזרבת בלת"ם', clearsPreset: true },
+            { key: 'equity', slider: 'slider-equity', unit: '₪', label: 'כסף פנוי בצד' },
+            { key: 'years', slider: 'slider-years', unit: 'שנים', label: 'תקופת המשכנתא' },
+            { key: 'rate', slider: 'slider-rate', unit: '%', label: 'ריבית משכנתא' },
+            { key: 'income', slider: 'slider-income', unit: '₪', label: 'הכנסה נטו חודשית' }
+        ];
+        const INDEX_PRESETS = { minimal: 3, realistic: 5, upgraded: 6.5 };
+        const BUFFER_PRESETS = { minimal: 10, realistic: 15, upgraded: 15 };
+        const PRESET_LEVELS = ['minimal', 'realistic', 'upgraded'];
+        const PRESET_LABELS = { minimal: 'מינימום הכרחי', realistic: 'ריאלי מומלץ', upgraded: 'משודרג' };
+        // רזולוציית ההקלדה של כל הפרמטרים
+        const INPUT_RESOLUTION = 0.01;
+
+        let scenarios = [];
+        let lastResults = null;
+        const changeListeners = [];
+        const STORAGE_KEY = 'shunit-hayam-budget.scenarios.v1';
+        const FILE_APP_ID = 'shunit-hayam-budget';
+        const FILE_FORMAT_VERSION = 1;
         let activeTooltipModeId = null;
 
         /**
@@ -1048,6 +1117,222 @@
             return num.toFixed(2).replace(/\.?0+$/, '');
         }
 
+        function round2(num) {
+            return Math.round(num * 100) / 100;
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+
+        /* ===================== שכבת הפרמטרים ===================== */
+
+        function allItems() {
+            return [...mandatoryItems, ...upgradeItems];
+        }
+
+        function getParamDef(key) {
+            const st = STATIC_PARAMS.find(d => d.key === key);
+            if (st) return st;
+            const item = allItems().find(i => i.id === key);
+            if (item) return { key, slider: `slider-${key}`, unit: '₪', label: item.title, item, clearsPreset: true };
+            return null;
+        }
+
+        function allParamKeys() {
+            return [...STATIC_PARAMS.map(d => d.key), ...allItems().map(i => i.id)];
+        }
+
+        // טווח מותר לפרמטר בהקשר נתון (ברירת מחדל: השכונה והמסלול הנוכחיים)
+        function getParamRange(key, neighborhoodId = selectedNeighborhoodId, modeId = selectedModeId) {
+            const def = getParamDef(key);
+            if (def.item) return { min: def.item.min, max: def.item.max, step: def.item.step };
+            if (key === 'seniority') return { min: 0, max: MAX_SENIORITY_YEARS, step: 0.16 };
+            const el = document.getElementById(def.slider);
+            if (key === 'upperFloor') {
+                const mode = NEIGHBORHOOD_CONFIG[neighborhoodId].modes[modeId];
+                if (mode.hasUpperFinish) return { min: mode.upperFloor.min, max: mode.upperFloor.max, step: parseFloat(el.step) };
+                return { min: 0, max: parseFloat(el.max), step: parseFloat(el.step) };
+            }
+            return { min: parseFloat(el.min), max: parseFloat(el.max), step: parseFloat(el.step) };
+        }
+
+        function clampToRange(key, val, neighborhoodId, modeId) {
+            const { min, max } = getParamRange(key, neighborhoodId, modeId);
+            return round2(Math.min(max, Math.max(min, val)));
+        }
+
+        function getParam(key) {
+            const def = getParamDef(key);
+            if (!def) throw new Error(`Unknown parameter: ${key}`);
+            return def.item ? def.item.value : paramValues[key];
+        }
+
+        function storeParam(key, val) {
+            const def = getParamDef(key);
+            if (def.item) def.item.value = val; else paramValues[key] = val;
+        }
+
+        // מעדכן את הסליידר ואת שדה ההקלדה של פרמטר לפי הערך השמור
+        function syncControl(key, skipNumberField = false) {
+            const def = getParamDef(key);
+            const val = getParam(key);
+            const { min, max } = getParamRange(key);
+            const slider = document.getElementById(def.slider);
+            const num = document.getElementById(`num-${key}`);
+            if (slider) slider.value = val;
+            if (num) {
+                num.min = min;
+                num.max = max;
+                if (!skipNumberField) num.value = formatYears(val);
+            }
+        }
+
+        function syncAllControls() {
+            allParamKeys().forEach(key => syncControl(key));
+        }
+
+        /**
+         * קביעת ערך פרמטר - נקודת הכניסה היחידה לשינוי ערך (סליידר, שדה הקלדה ו-API).
+         * הערך מוגבל לטווח המותר ומעוגל ל-0.01. מחזיר את הערך שנקבע בפועל.
+         */
+        function setParam(key, raw, opts = {}) {
+            const def = getParamDef(key);
+            if (!def) throw new Error(`Unknown parameter: ${key}`);
+            let val = typeof raw === 'number' ? raw : parseFloat(raw);
+            if (!Number.isFinite(val)) {
+                if (!opts.lenient) throw new Error(`Invalid value for ${key}: ${raw}`);
+                val = getParamRange(key).min;
+            }
+            val = clampToRange(key, val);
+            storeParam(key, val);
+            if (def.item) def.item.userEdited = true;
+            if (key === 'upperFloor') upperFloorEdited = true;
+            if (def.clearsPreset) clearActivePresets();
+            syncControl(key, opts.skipNumberField);
+            if (!opts.silent) recalculateAll();
+            return val;
+        }
+
+        // יוצר שדה הקלדה (רזולוציה 0.01) מתחת לסליידר של הפרמטר, אם עוד לא קיים
+        function ensureNumberField(key) {
+            const def = getParamDef(key);
+            let num = document.getElementById(`num-${key}`);
+            if (!num) {
+                const slider = document.getElementById(def.slider);
+                if (!slider) return;
+                const row = document.createElement('div');
+                row.className = 'no-print flex items-center justify-center gap-1.5 mt-2';
+                row.innerHTML = `
+                    <input type="number" id="num-${key}" step="${INPUT_RESOLUTION}" inputmode="decimal" aria-label="הקלדת ערך מדויק: ${escapeHtml(def.label)}"
+                        class="w-28 text-center font-semibold text-slate-900 bg-white border border-slate-300 rounded-lg py-1 px-2 text-xs tabular-nums focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    <span class="text-[11px] font-medium text-slate-500">${def.unit}</span>`;
+                slider.insertAdjacentElement('afterend', row);
+                num = row.querySelector('input');
+            }
+            if (num.dataset.bound) return;
+            num.dataset.bound = '1';
+            num.step = INPUT_RESOLUTION;
+            // הערך שהוקלד נכנס לחישוב; בזמן ההקלדה לא משכתבים את השדה
+            num.addEventListener('input', () => setParam(key, num.value, { lenient: true, skipNumberField: true }));
+            // ביציאה מהשדה מציגים את הערך שנקבע בפועל (אחרי הגבלה לטווח ועיגול)
+            num.addEventListener('change', () => { num.value = formatYears(getParam(key)); });
+        }
+
+        function bindSlider(key) {
+            const slider = document.getElementById(getParamDef(key).slider);
+            if (!slider || slider.dataset.bound) return;
+            slider.dataset.bound = '1';
+            slider.addEventListener('input', () => setParam(key, slider.value));
+        }
+
+        function bindParamControls(keys) {
+            keys.forEach(key => {
+                bindSlider(key);
+                ensureNumberField(key);
+                syncControl(key);
+            });
+        }
+
+        /* ===================== מצב (state) ===================== */
+
+        function getState() {
+            const values = {};
+            allParamKeys().forEach(key => { values[key] = getParam(key); });
+            const edited = allItems().filter(i => i.userEdited).map(i => i.id);
+            if (upperFloorEdited) edited.push('upperFloor');
+            return {
+                neighborhood: selectedNeighborhoodId,
+                mode: selectedModeId,
+                preset: currentPreset,
+                basePreset: lastPresetLevel,
+                values,
+                edited
+            };
+        }
+
+        function presetValueFor(key, neighborhoodId, modeId, level) {
+            const def = getParamDef(key);
+            if (def.item) {
+                const ctx = def.item.presetsByContext[`${neighborhoodId}_${modeId}`] || def.item.presetsByContext.shunit_full;
+                return ctx[level];
+            }
+            if (key === 'upperFloor') {
+                const mode = NEIGHBORHOOD_CONFIG[neighborhoodId].modes[modeId];
+                return mode.hasUpperFinish ? mode.upperFloor.presets[level] : paramValues.upperFloor;
+            }
+            if (key === 'indexation') return INDEX_PRESETS[level];
+            if (key === 'buffer') return BUFFER_PRESETS[level];
+            return paramValues[key];
+        }
+
+        /**
+         * מקבל מצב חלקי / ממקור חיצוני ומחזיר מצב מלא ותקין: שכונה ומסלול קיימים,
+         * כל הערכים מספריים, בתוך הטווח ומעוגלים ל-0.01. זורק שגיאה על שכונה / מסלול לא מוכרים.
+         */
+        function normalizeState(input) {
+            if (!input || typeof input !== 'object') throw new Error('State must be an object');
+            const neighborhood = input.neighborhood === undefined ? selectedNeighborhoodId : input.neighborhood;
+            const cfg = NEIGHBORHOOD_CONFIG[neighborhood];
+            if (!cfg) throw new Error(`Unknown neighborhood: ${neighborhood}`);
+            const mode = input.mode === undefined
+                ? (neighborhood === selectedNeighborhoodId ? selectedModeId : cfg.defaultMode)
+                : input.mode;
+            if (!cfg.modes[mode]) throw new Error(`Unknown mode for ${neighborhood}: ${mode}`);
+            const basePreset = PRESET_LEVELS.includes(input.basePreset) ? input.basePreset
+                : (PRESET_LEVELS.includes(input.preset) ? input.preset : 'realistic');
+            const preset = PRESET_LEVELS.includes(input.preset) ? input.preset : null;
+            const inValues = (input.values && typeof input.values === 'object') ? input.values : {};
+            const values = {};
+            allParamKeys().forEach(key => {
+                const raw = inValues[key];
+                const val = (typeof raw === 'number' && Number.isFinite(raw)) ? raw : presetValueFor(key, neighborhood, mode, basePreset);
+                values[key] = clampToRange(key, val, neighborhood, mode);
+            });
+            const edited = Array.isArray(input.edited) ? input.edited.filter(k => k === 'upperFloor' || allItems().some(i => i.id === k)) : [];
+            return { neighborhood, mode, preset, basePreset, values, edited };
+        }
+
+        function setState(input) {
+            const st = normalizeState(input);
+            selectedNeighborhoodId = st.neighborhood;
+            selectedModeId = st.mode;
+            activeTooltipModeId = null;
+            updateNeighborhoodButtons();
+            renderNeighborhoodAndModes();
+            syncUpperFloorSection(st.basePreset);
+            allParamKeys().forEach(key => storeParam(key, st.values[key]));
+            allItems().forEach(item => { item.userEdited = st.edited.includes(item.id); });
+            upperFloorEdited = st.edited.includes('upperFloor');
+            lastPresetLevel = st.basePreset;
+            setActivePresetButton(st.preset);
+            renderSliderGroup(mandatoryItems, 'mandatory-items-container', 'text-indigo-900');
+            renderSliderGroup(upgradeItems, 'upgrade-items-container', 'text-violet-900');
+            syncAllControls();
+            recalculateAll();
+            return getState();
+        }
+
         function getContextKey() {
             return `${selectedNeighborhoodId}_${selectedModeId}`;
         }
@@ -1206,14 +1491,7 @@
                 `;
                 container.appendChild(wrapper);
 
-                const sliderEl = document.getElementById(`slider-${item.id}`);
-                sliderEl.addEventListener('input', (e) => {
-                    item.value = parseFloat(e.target.value);
-                    item.userEdited = true;
-                    document.getElementById(`val-${item.id}`).textContent = formatNIS(item.value);
-                    clearActivePresets();
-                    recalculateAll();
-                });
+                bindParamControls([item.id]);
             });
         }
 
@@ -1230,7 +1508,8 @@
 
                 slider.min = mode.upperFloor.min;
                 slider.max = mode.upperFloor.max;
-                slider.value = mode.upperFloor.presets[presetLevel || 'realistic'];
+                paramValues.upperFloor = mode.upperFloor.presets[presetLevel || 'realistic'];
+                slider.value = paramValues.upperFloor;
 
                 document.getElementById('upper-floor-min-label').textContent = `בסיסי מאוד (${Math.round(mode.upperFloor.min / 1000)} אש"ח)`;
                 document.getElementById('upper-floor-max-label').textContent = `תלוי מכרז ושינויים (עד ${Math.round(mode.upperFloor.max / 1000)} אש"ח)`;
@@ -1242,22 +1521,19 @@
             }
         }
 
+        function updateNeighborhoodButtons() {
+            const active = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm';
+            const inactive = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:text-white';
+            document.getElementById('btn-shunit').className = selectedNeighborhoodId === 'shunit' ? active : inactive;
+            document.getElementById('btn-hayam').className = selectedNeighborhoodId === 'hayam' ? active : inactive;
+        }
+
         function setNeighborhood(id) {
+            if (!NEIGHBORHOOD_CONFIG[id]) return;
             selectedNeighborhoodId = id;
             selectedModeId = NEIGHBORHOOD_CONFIG[id].defaultMode;
             activeTooltipModeId = null;
-
-            const btnShunit = document.getElementById('btn-shunit');
-            const btnHayam = document.getElementById('btn-hayam');
-
-            if (id === 'shunit') {
-                btnShunit.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm';
-                btnHayam.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:text-white';
-            } else {
-                btnHayam.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm';
-                btnShunit.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:text-white';
-            }
-
+            updateNeighborhoodButtons();
             renderNeighborhoodAndModes();
             applyContextChange();
         }
@@ -1283,15 +1559,14 @@
                 return;
             }
 
-            const upperSlider = document.getElementById('slider-upper-floor');
-            const prevUpperValue = upperSlider.value;
+            const prevUpperValue = paramValues.upperFloor;
             syncUpperFloorSection(lastPresetLevel);
-            if (upperFloorEdited) upperSlider.value = prevUpperValue;
+            if (upperFloorEdited) paramValues.upperFloor = clampToRange('upperFloor', prevUpperValue);
 
             const ctxKey = getContextKey();
-            [...mandatoryItems, ...upgradeItems].forEach(item => {
+            allItems().forEach(item => {
                 if (item.userEdited) {
-                    item.value = Math.min(item.max, Math.max(item.min, item.value));
+                    item.value = clampToRange(item.id, item.value);
                 } else {
                     const ctxPresets = item.presetsByContext[ctxKey] || item.presetsByContext.shunit_full;
                     item.value = ctxPresets[lastPresetLevel];
@@ -1299,39 +1574,38 @@
             });
             renderSliderGroup(mandatoryItems, 'mandatory-items-container', 'text-indigo-900');
             renderSliderGroup(upgradeItems, 'upgrade-items-container', 'text-violet-900');
+            syncAllControls();
             recalculateAll();
         }
 
-        function clearActivePresets() {
-            currentPreset = null;
+        function setActivePresetButton(level) {
+            currentPreset = level || null;
             document.querySelectorAll('.preset-btn').forEach(btn => {
                 btn.className = 'preset-btn px-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all text-center';
             });
-        }
-
-        function applyPreset(level, reRenderItems = false) {
-            clearActivePresets();
-            currentPreset = level;
-            lastPresetLevel = level;
-            upperFloorEdited = false;
-            const activeBtn = document.getElementById(`preset-${level}`);
+            const activeBtn = level ? document.getElementById(`preset-${level}`) : null;
             if (activeBtn) {
                 activeBtn.className = 'preset-btn px-3 py-2.5 rounded-xl border-2 border-slate-900 bg-slate-900 text-white text-xs sm:text-sm font-semibold transition-all text-center shadow-sm';
             }
+        }
+
+        function clearActivePresets() {
+            setActivePresetButton(null);
+        }
+
+        function applyPreset(level, reRenderItems = false) {
+            if (!PRESET_LEVELS.includes(level)) return;
+            setActivePresetButton(level);
+            lastPresetLevel = level;
+            upperFloorEdited = false;
 
             syncUpperFloorSection(level);
 
             const ctxKey = getContextKey();
-            [...mandatoryItems, ...upgradeItems].forEach(item => {
+            allItems().forEach(item => {
                 const ctxPresets = item.presetsByContext[ctxKey] || item.presetsByContext.shunit_full;
                 item.value = ctxPresets[level];
                 item.userEdited = false;
-                if (!reRenderItems) {
-                    const slider = document.getElementById(`slider-${item.id}`);
-                    const label = document.getElementById(`val-${item.id}`);
-                    if (slider) slider.value = item.value;
-                    if (label) label.textContent = formatNIS(item.value);
-                }
             });
 
             if (reRenderItems) {
@@ -1339,11 +1613,10 @@
                 renderSliderGroup(upgradeItems, 'upgrade-items-container', 'text-violet-900');
             }
 
-            const indexPresets = { minimal: 3, realistic: 5, upgraded: 6.5 };
-            const bufferPresets = { minimal: 10, realistic: 15, upgraded: 15 };
-            document.getElementById('slider-indexation').value = indexPresets[level];
-            document.getElementById('slider-buffer').value = bufferPresets[level];
+            paramValues.indexation = INDEX_PRESETS[level];
+            paramValues.buffer = BUFFER_PRESETS[level];
 
+            syncAllControls();
             recalculateAll();
         }
 
@@ -1367,60 +1640,128 @@
         }
 
         /**
-         * חישוב מחדש של כל הסעיפים, הסלים, הסיכום הראשי והחזרי המימון
+         * חישוב טהור של כל התוצאות ממצב נתון (ללא גישה ל-DOM) - משמש גם את המסך,
+         * גם את טאב ההשוואה וגם את ה-API.
          * כל הסכומים מעוגלים לשקלים שלמים כדי שסל 1 + סל 2 = סה"כ העלות במדויק.
+         */
+        function computeBudget(state) {
+            const v = state.values;
+            const mode = NEIGHBORHOOD_CONFIG[state.neighborhood].modes[state.mode];
+
+            // 1. השלמת ותק לקיבוץ
+            const seniorityYears = v.seniority;
+            const missingYears = Math.max(0, MAX_SENIORITY_YEARS - seniorityYears);
+            const entitlement = Math.round(seniorityYears * POINT_VALUE_NIS);
+            const seniorityCost = Math.round(missingYears * POINT_VALUE_NIS);
+
+            // 2. גמרים קומה א'
+            const upperFloorCost = mode.hasUpperFinish ? Math.round(v.upperFloor || 0) : 0;
+
+            // 3-4. עלויות הכרחיות ושדרוגים
+            const sumItems = (items) => Math.round(items.reduce((sum, item) => sum + (v[item.id] || 0), 0));
+            const mandatoryTotal = sumItems(mandatoryItems);
+            const upgradesTotal = sumItems(upgradeItems);
+
+            // 5. הצמדה למדד ורזרבת בלת"מים
+            const indexPct = v.indexation;
+            const bufferPct = v.buffer;
+            const indexationCost = Math.round((seniorityCost + upperFloorCost) * (indexPct / 100));
+            const subtotalBeforeBuffer = seniorityCost + upperFloorCost + mandatoryTotal + upgradesTotal + indexationCost;
+            const bufferCost = Math.round(subtotalBeforeBuffer * (bufferPct / 100));
+            const riskTotal = indexationCost + bufferCost;
+
+            const grandTotal = seniorityCost + upperFloorCost + mandatoryTotal + upgradesTotal + riskTotal;
+
+            // 6. פיצול לשני סלי מימון. השיוך לסל נקבע במאפיין basket של כל פריט;
+            // פריט ללא שיוך מפורש לסל 1 נכנס לסל 2, כך שסל 1 + סל 2 שווה תמיד לסה"כ העלות.
+            const housingEligibleUpgrades = sumItems(upgradeItems.filter(i => i.basket === 1));
+            const outsideUpgrades = upgradesTotal - housingEligibleUpgrades;
+            const basket1Total = seniorityCost + upperFloorCost + housingEligibleUpgrades;
+            const basket2Total = mandatoryTotal + outsideUpgrades + riskTotal;
+
+            // נתוני מימון
+            const equity = Math.round(v.equity);
+            const loanYears = v.years;
+            const annualRate = v.rate;
+            const b1RequiredEquity = Math.round(basket1Total * (B1_MIN_EQUITY_PCT / 100));
+            const maxHousingLoan = Math.max(0, basket1Total - b1RequiredEquity);
+
+            // סדר כיסוי הכסף הפנוי:
+            // 1) קודם משריינים את ההון העצמי המינימלי לסל 1.
+            // 2) מה שנשאר עובר לכיסוי סל 2.
+            // 3) רק אם נשאר עודף אחרי סל 2, הוא מקטין עוד את המשכנתא (סל 1).
+            const equityToB1Min = Math.min(equity, b1RequiredEquity);
+            const b1EquityShortfall = Math.max(0, b1RequiredEquity - equity);
+            const remainingAfterB1 = Math.max(0, equity - b1RequiredEquity);
+            const equityToB2 = Math.min(remainingAfterB1, basket2Total);
+            const b2Shortfall = Math.max(0, basket2Total - remainingAfterB1);
+            const extraEquityAfterB2 = Math.max(0, remainingAfterB1 - basket2Total);
+            const extraAppliedToB1 = Math.min(maxHousingLoan, extraEquityAfterB2);
+            const housingLoanNeeded = Math.max(0, maxHousingLoan - extraEquityAfterB2);
+            const gapLoanNeeded = b1EquityShortfall + b2Shortfall;
+
+            const housingCalc = calculateMonthlyMortgage(housingLoanNeeded, annualRate, loanYears);
+            const gapCalc = calculateMonthlyMortgage(gapLoanNeeded, SHORT_LOAN_RATE, SHORT_LOAN_YEARS);
+
+            // מעגלים כל החזר לפני החיבור, כך שהסה"כ המוצג שווה תמיד לסכום שני הרכיבים המוצגים
+            const housingMonthly = Math.round(housingCalc.monthly);
+            const gapMonthly = Math.round(gapCalc.monthly);
+            const combinedMonthly = housingMonthly + gapMonthly;
+            const combinedInterest = Math.round(housingCalc.totalInterest + gapCalc.totalInterest);
+
+            // עומס חודשי מול הכנסה נטו. הספים נבדקים מול האחוז המעוגל שמוצג למשתמש.
+            const netIncome = v.income;
+            const incomePct = Math.round(netIncome > 0 ? (combinedMonthly / netIncome) * 100 : 0);
+            const incomeStatus = combinedMonthly === 0 ? 'none' : incomePct <= 30 ? 'ok' : incomePct <= 38 ? 'tight' : 'high';
+
+            return {
+                seniorityYears, missingYears, entitlement, seniorityCost, upperFloorCost, mandatoryTotal, upgradesTotal,
+                indexPct, bufferPct, indexationCost, bufferCost, riskTotal, grandTotal,
+                basket1Total, basket2Total, equity, loanYears, annualRate, b1RequiredEquity, maxHousingLoan,
+                equityToB1Min, b1EquityShortfall, equityToB2, b2Shortfall, extraAppliedToB1,
+                housingLoanNeeded, gapLoanNeeded, housingMonthly, gapMonthly, combinedMonthly, combinedInterest,
+                netIncome, incomePct, incomeStatus
+            };
+        }
+
+        /**
+         * חישוב מחדש והצגה של כל הסעיפים, הסלים, הסיכום הראשי והחזרי המימון
          */
         function recalculateAll() {
             try {
-                const cfg = NEIGHBORHOOD_CONFIG[selectedNeighborhoodId];
-                const mode = cfg.modes[selectedModeId];
+                const state = getState();
+                const r = computeBudget(state);
+                lastResults = r;
+                const {
+                    seniorityYears, missingYears, entitlement, seniorityCost, upperFloorCost, mandatoryTotal, upgradesTotal,
+                    indexPct, bufferPct, indexationCost, bufferCost, riskTotal, grandTotal,
+                    basket1Total, basket2Total, equity, loanYears, annualRate, b1RequiredEquity,
+                    equityToB1Min, b1EquityShortfall, equityToB2, b2Shortfall, extraAppliedToB1,
+                    housingLoanNeeded, gapLoanNeeded, housingMonthly, gapMonthly, combinedMonthly, combinedInterest,
+                    netIncome, incomePct, incomeStatus
+                } = r;
 
-                // 1. השלמת ותק לקיבוץ
-
-                const missingYears = Math.max(0, MAX_SENIORITY_YEARS - seniorityYears);
-                const entitlement = Math.round(seniorityYears * POINT_VALUE_NIS);
-                const seniorityCost = Math.round(missingYears * POINT_VALUE_NIS);
+                allItems().forEach(item => {
+                    const label = document.getElementById(`val-${item.id}`);
+                    if (label) label.textContent = formatNIS(item.value);
+                });
 
                 document.getElementById('out-seniority-cost').textContent = formatNIS(seniorityCost);
                 document.getElementById('out-entitlement').textContent = formatNIS(entitlement);
                 document.getElementById('out-missing-years').textContent = formatYears(missingYears);
                 document.getElementById('out-base-house').textContent = formatNIS(BASE_HOUSE_VALUE);
-
-                // 2. גמרים קומה א'
-                const upperFloorCost = mode.hasUpperFinish
-                    ? Math.round(parseFloat(document.getElementById('slider-upper-floor').value) || 0)
-                    : 0;
                 document.getElementById('out-upper-floor').textContent = formatNIS(upperFloorCost);
-
-                // 3. עלויות הכרחיות (חובה)
-                const mandatoryTotal = Math.round(mandatoryItems.reduce((sum, item) => sum + (item.value || 0), 0));
                 document.getElementById('out-mandatory-total').textContent = formatNIS(mandatoryTotal);
-
-                // 4. שדרוגים, שינויי דיירים וליווי
-                const upgradesTotal = Math.round(upgradeItems.reduce((sum, item) => sum + (item.value || 0), 0));
                 document.getElementById('out-upgrades-total').textContent = formatNIS(upgradesTotal);
 
-                // 5. הצמדה למדד ורזרבת בלת"מים
-                const indexPct = parseFloat(document.getElementById('slider-indexation').value) || 0;
-                const bufferPct = parseFloat(document.getElementById('slider-buffer').value) || 0;
-
-                const indexationCost = Math.round((seniorityCost + upperFloorCost) * (indexPct / 100));
-                const subtotalBeforeBuffer = seniorityCost + upperFloorCost + mandatoryTotal + upgradesTotal + indexationCost;
-                const bufferCost = Math.round(subtotalBeforeBuffer * (bufferPct / 100));
-                const riskTotal = indexationCost + bufferCost;
-
-                document.getElementById('val-indexation-pct').textContent = `${indexPct.toFixed(1).replace(/\.0$/, '')}%`;
+                document.getElementById('val-indexation-pct').textContent = `${formatYears(indexPct)}%`;
                 document.getElementById('out-indexation-cost').textContent = formatNIS(indexationCost);
-                document.getElementById('val-buffer-pct').textContent = `${Math.round(bufferPct)}%`;
+                document.getElementById('val-buffer-pct').textContent = `${formatYears(bufferPct)}%`;
                 document.getElementById('out-buffer-cost').textContent = formatNIS(bufferCost);
                 document.getElementById('out-risk-total').textContent = formatNIS(riskTotal);
 
-                // סה"כ עלות משוערת למשפחה
-                const grandTotal = seniorityCost + upperFloorCost + mandatoryTotal + upgradesTotal + riskTotal;
-
                 // עדכון כרטיס הסיכום הראשי והסרגל העליון במובייל
-                const seniorityFormatted = formatYears(seniorityYears);
-                document.getElementById('summary-seniority-badge').textContent = `ותק: ${seniorityFormatted} שנים`;
+                document.getElementById('summary-seniority-badge').textContent = `ותק: ${formatYears(seniorityYears)} שנים`;
                 document.getElementById('out-grand-total').textContent = formatNIS(grandTotal);
                 document.getElementById('mobile-grand-total').textContent = formatNIS(grandTotal);
 
@@ -1431,66 +1772,23 @@
                 document.getElementById('sum-risk').textContent = formatNIS(riskTotal);
 
                 // עדכון גרף ההתפלגות
-                if (grandTotal > 0) {
-                    document.getElementById('bar-seniority').style.width = `${(seniorityCost / grandTotal) * 100}%`;
-                    document.getElementById('bar-upper').style.width = `${(upperFloorCost / grandTotal) * 100}%`;
-                    document.getElementById('bar-mandatory').style.width = `${(mandatoryTotal / grandTotal) * 100}%`;
-                    document.getElementById('bar-upgrades').style.width = `${(upgradesTotal / grandTotal) * 100}%`;
-                    document.getElementById('bar-risk').style.width = `${(riskTotal / grandTotal) * 100}%`;
-                } else {
-                    ['bar-seniority', 'bar-upper', 'bar-mandatory', 'bar-upgrades', 'bar-risk'].forEach(id => {
-                        document.getElementById(id).style.width = '0%';
-                    });
-                }
-
-                // 6. פיצול לשני סלי מימון (מחלק בצורה מדויקת את כל העלות ללא כפילויות וללא חסרים)
-                // השיוך לסל נקבע במאפיין basket של כל פריט; פריט ללא שיוך מפורש לסל 1 נכנס לסל 2,
-                // כך שסל 1 + סל 2 שווה תמיד לסה"כ העלות.
-                const sumUpgrades = (filterFn) => Math.round(upgradeItems.filter(filterFn).reduce((sum, i) => sum + (i.value || 0), 0));
-
-                // סל 1: הוצאות שלרוב עוברות דרך הקיבוץ / חוזה הקבלן ויכולות להיכנס למשכנתא
-                const housingEligibleUpgrades = sumUpgrades(i => i.basket === 1);
-                const basket1Total = seniorityCost + upperFloorCost + housingEligibleUpgrades;
-
-                // סל 2: הוצאות מחוץ למשכנתא + הצמדה ורזרבת בלת"ם
-                const outsideUpgrades = upgradesTotal - housingEligibleUpgrades;
-                const basket2Total = mandatoryTotal + outsideUpgrades + riskTotal;
+                const barShare = (part) => grandTotal > 0 ? `${(part / grandTotal) * 100}%` : '0%';
+                document.getElementById('bar-seniority').style.width = barShare(seniorityCost);
+                document.getElementById('bar-upper').style.width = barShare(upperFloorCost);
+                document.getElementById('bar-mandatory').style.width = barShare(mandatoryTotal);
+                document.getElementById('bar-upgrades').style.width = barShare(upgradesTotal);
+                document.getElementById('bar-risk').style.width = barShare(riskTotal);
 
                 document.getElementById('out-basket1').textContent = formatNIS(basket1Total);
                 document.getElementById('out-basket2').textContent = formatNIS(basket2Total);
                 document.getElementById('out-baskets-check').textContent =
                     `סל 1 + סל 2 = ${formatNIS(basket1Total + basket2Total)} (זהה לסה"כ העלות המשוערת)`;
 
-                // נתוני מימון והון עצמי נזיל
-                const equity = Math.round(parseFloat(document.getElementById('slider-equity').value) || 0);
-                const loanYears = parseInt(document.getElementById('slider-years').value, 10) || 20;
-                const annualRate = parseFloat(document.getElementById('slider-rate').value) || 5.3;
-
-                // הון עצמי מינימלי במזומן שנדרש עבור סל 1 – קבוע על 25%
-                const b1RequiredEquity = Math.round(basket1Total * (B1_MIN_EQUITY_PCT / 100));
-                const maxHousingLoan = Math.max(0, basket1Total - b1RequiredEquity);
-
                 document.getElementById('val-equity').textContent = formatNIS(equity);
                 document.getElementById('val-b1-equity-pct').textContent = `${B1_MIN_EQUITY_PCT}%`;
                 document.getElementById('out-b1-required-equity').textContent = formatNIS(b1RequiredEquity);
-                document.getElementById('val-years').textContent = `${loanYears} שנה`;
-                document.getElementById('val-rate').textContent = `${annualRate.toFixed(1)}%`;
-
-                // סדר כיסוי הכסף הפנוי:
-                // 1) קודם משריינים את ההון העצמי המינימלי לסל 1.
-                // 2) מה שנשאר עובר לכיסוי סל 2.
-                // 3) רק אם נשאר עודף אחרי סל 2, הוא מקטין עוד את המשכנתא (סל 1).
-                const equityToB1Min = Math.min(equity, b1RequiredEquity);
-                const b1EquityShortfall = Math.max(0, b1RequiredEquity - equity);
-                const remainingAfterB1 = Math.max(0, equity - b1RequiredEquity);
-
-                const equityToB2 = Math.min(remainingAfterB1, basket2Total);
-                const b2Shortfall = Math.max(0, basket2Total - remainingAfterB1);
-                const extraEquityAfterB2 = Math.max(0, remainingAfterB1 - basket2Total);
-                const extraAppliedToB1 = Math.min(maxHousingLoan, extraEquityAfterB2);
-
-                const housingLoanNeeded = Math.max(0, maxHousingLoan - extraEquityAfterB2);
-                const gapLoanNeeded = b1EquityShortfall + b2Shortfall;
+                document.getElementById('val-years').textContent = `${formatYears(loanYears)} שנה`;
+                document.getElementById('val-rate').textContent = `${annualRate.toFixed(2).replace(/0$/, '')}%`;
 
                 // שורת הסבר קצרה שמראה את חלוקת הכסף הפנוי בפועל
                 const allocationEl = document.getElementById('out-equity-allocation');
@@ -1513,15 +1811,6 @@
                 } else {
                     b1ShortfallRow.classList.add('hidden');
                 }
-
-                const housingCalc = calculateMonthlyMortgage(housingLoanNeeded, annualRate, loanYears);
-                const gapCalc = calculateMonthlyMortgage(gapLoanNeeded, SHORT_LOAN_RATE, SHORT_LOAN_YEARS);
-
-                // מעגלים כל החזר לפני החיבור, כך שהסה"כ המוצג שווה תמיד לסכום שני הרכיבים המוצגים
-                const housingMonthly = Math.round(housingCalc.monthly);
-                const gapMonthly = Math.round(gapCalc.monthly);
-                const combinedMonthly = housingMonthly + gapMonthly;
-                const combinedInterest = housingCalc.totalInterest + gapCalc.totalInterest;
 
                 document.getElementById('out-housing-loan').textContent = formatNIS(housingLoanNeeded);
                 document.getElementById('out-housing-monthly').textContent = `${formatNIS(housingMonthly)} / חודש`;
@@ -1560,12 +1849,7 @@
                 document.getElementById('out-total-interest').textContent = formatNIS(combinedInterest);
 
                 // בדיקת עומס חודשי מול הכנסה נטו
-                const netIncome = parseFloat(document.getElementById('slider-income').value) || 22000;
                 document.getElementById('val-income').textContent = formatNIS(netIncome);
-
-                // הספים נבדקים מול האחוז המעוגל שמוצג למשתמש, כדי שהמספר והסטטוס לא יסתרו זה את זה
-                const incomePct = Math.round(netIncome > 0 ? (combinedMonthly / netIncome) * 100 : 0);
-                const clampedBarPct = Math.min(100, Math.max(0, incomePct));
 
                 const statusBox = document.getElementById('income-status-box');
                 const pctEl = document.getElementById('out-income-pct');
@@ -1573,33 +1857,26 @@
                 const statusEl = document.getElementById('out-income-status');
 
                 pctEl.textContent = `${incomePct}%`;
-                barEl.style.width = `${clampedBarPct}%`;
+                barEl.style.width = `${Math.min(100, Math.max(0, incomePct))}%`;
 
-                if (combinedMonthly === 0) {
+                const tone = (incomeStatus === 'none' || incomeStatus === 'ok') ? 'emerald' : incomeStatus === 'tight' ? 'amber' : 'rose';
+                if (tone === 'emerald') {
                     statusBox.className = 'rounded-2xl p-3 border bg-emerald-50 border-emerald-200';
                     pctEl.className = 'tabular-nums text-emerald-800 shrink-0';
                     barEl.className = 'h-full rounded-full bg-emerald-600 transition-all duration-300';
                     statusEl.className = 'text-xs font-semibold text-emerald-900';
-                    statusEl.textContent = 'אין צורך במשכנתא או בהלוואה – העסקה מכוסה מהכסף הפנוי.';
-                } else if (incomePct <= 30) {
-                    statusBox.className = 'rounded-2xl p-3 border bg-emerald-50 border-emerald-200';
-                    pctEl.className = 'tabular-nums text-emerald-800 shrink-0';
-                    barEl.className = 'h-full rounded-full bg-emerald-600 transition-all duration-300';
-                    statusEl.className = 'text-xs font-semibold text-emerald-900';
-                    statusEl.textContent = 'עומס סביר ביחס להכנסה.';
-                } else if (incomePct <= 38) {
+                } else if (tone === 'amber') {
                     statusBox.className = 'rounded-2xl p-3 border bg-amber-50 border-amber-200';
                     pctEl.className = 'tabular-nums text-amber-800 shrink-0';
                     barEl.className = 'h-full rounded-full bg-amber-500 transition-all duration-300';
                     statusEl.className = 'text-xs font-semibold text-amber-950';
-                    statusEl.textContent = 'לחוץ – יישאר פחות מרווח נשימה להוצאות שוטפות.';
                 } else {
                     statusBox.className = 'rounded-2xl p-3 border bg-rose-50 border-rose-200';
                     pctEl.className = 'tabular-nums text-rose-800 shrink-0';
                     barEl.className = 'h-full rounded-full bg-rose-600 transition-all duration-300';
                     statusEl.className = 'text-xs font-semibold text-rose-900';
-                    statusEl.textContent = 'גבוה מאוד – שווה לבדוק בזהירות אם זה לא כבד מדי.';
                 }
+                statusEl.textContent = INCOME_STATUS_TEXT[incomeStatus];
 
                 const warnEl = document.getElementById('financing-warning-note');
                 const lowEquityWarning = (b1EquityShortfall > 0)
@@ -1608,10 +1885,355 @@
                         ? '<strong>שימו לב:</strong> בלי כסף פנוי מספק בצד, קשה מאוד לקבל אישור למשכנתא – ונדרש להביא כסף ראשון כבר בשלבי ההתחלה.<br>'
                         : '';
                 warnEl.innerHTML = `${lowEquityWarning}<strong>חשוב לדעת:</strong> הבנק לא נותן מראש כסף לרזרבת בלת"ם, ובבנייה ללא שיוך תנאי המשכנתא תלויים בהסכם של הקיבוץ מול הבנק (לרוב פחות גמישים ממשכנתא רגילה על דירה בטאבו).`;
+
+                changeListeners.slice().forEach(cb => {
+                    try { cb(state, r); } catch (cbErr) { console.error('BudgetAPI onChange listener failed:', cbErr); }
+                });
             } catch (err) {
                 console.error('שגיאה בחישוב התקציב:', err);
             }
         }
+
+        const INCOME_STATUS_TEXT = {
+            none: 'אין צורך במשכנתא או בהלוואה – העסקה מכוסה מהכסף הפנוי.',
+            ok: 'עומס סביר ביחס להכנסה.',
+            tight: 'לחוץ – יישאר פחות מרווח נשימה להוצאות שוטפות.',
+            high: 'גבוה מאוד – שווה לבדוק בזהירות אם זה לא כבד מדי.'
+        };
+
+        /* ===================== תרחישים, השוואה, ייצוא וטעינה ===================== */
+
+        function showTab(name) {
+            const isCompare = name === 'compare';
+            document.getElementById('tab-calculator').classList.toggle('hidden', isCompare);
+            document.getElementById('tab-compare').classList.toggle('hidden', !isCompare);
+            const active = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm';
+            const inactive = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+            document.getElementById('tab-btn-calculator').className = isCompare ? inactive : active;
+            document.getElementById('tab-btn-compare').className = isCompare ? active : inactive;
+            if (isCompare) renderCompare();
+        }
+
+        function persistScenarios() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(scenarios));
+            } catch (e) {
+                // אחסון מקומי לא זמין (למשל מצב פרטי) - התרחישים נשארים בזיכרון עד רענון
+            }
+        }
+
+        function loadPersistedScenarios() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) scenarios = sanitizeScenarios(JSON.parse(raw));
+            } catch (e) {
+                scenarios = [];
+            }
+        }
+
+        // מחזיר רשימת תרחישים תקינה; תרחיש שהמצב שלו לא תקין נזרק עם שגיאה
+        function sanitizeScenarios(list) {
+            if (!Array.isArray(list)) throw new Error('scenarios must be an array');
+            const usedIds = new Set();
+            return list.map((sc, idx) => {
+                if (!sc || typeof sc !== 'object') throw new Error(`Scenario ${idx + 1} is not an object`);
+                let id = (typeof sc.id === 'string' && sc.id && !usedIds.has(sc.id)) ? sc.id : newScenarioId();
+                while (usedIds.has(id)) id = newScenarioId();
+                usedIds.add(id);
+                const name = (typeof sc.name === 'string' && sc.name.trim()) ? sc.name.trim().slice(0, 40) : `תרחיש ${idx + 1}`;
+                return { id, name, state: normalizeState(sc.state) };
+            });
+        }
+
+        function newScenarioId() {
+            return `sc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        }
+
+        function scenariosChanged() {
+            persistScenarios();
+            document.getElementById('scenario-count').textContent = scenarios.length;
+            if (!document.getElementById('tab-compare').classList.contains('hidden')) renderCompare();
+        }
+
+        function saveScenario(name) {
+            const clean = (typeof name === 'string' && name.trim()) ? name.trim().slice(0, 40) : `תרחיש ${scenarios.length + 1}`;
+            const scenario = { id: newScenarioId(), name: clean, state: getState() };
+            scenarios.push(scenario);
+            scenariosChanged();
+            return scenario;
+        }
+
+        function saveScenarioFromUI() {
+            const input = document.getElementById('scenario-name');
+            const sc = saveScenario(input.value);
+            input.value = '';
+            showToast(`התרחיש "${sc.name}" נשמר להשוואה`);
+        }
+
+        function loadScenario(id) {
+            const sc = scenarios.find(s => s.id === id);
+            if (!sc) throw new Error(`Unknown scenario: ${id}`);
+            setState(sc.state);
+            return sc;
+        }
+
+        function deleteScenario(id) {
+            const before = scenarios.length;
+            scenarios = scenarios.filter(s => s.id !== id);
+            scenariosChanged();
+            return scenarios.length < before;
+        }
+
+        function renameScenario(id, name) {
+            const sc = scenarios.find(s => s.id === id);
+            if (!sc) throw new Error(`Unknown scenario: ${id}`);
+            if (typeof name === 'string' && name.trim()) sc.name = name.trim().slice(0, 40);
+            scenariosChanged();
+            return sc;
+        }
+
+        // נתוני ההשוואה: לכל תרחיש המצב שלו והתוצאות המחושבות מחדש (לפי הקבועים הנוכחיים)
+        function compareScenarios() {
+            return scenarios.map(sc => ({ id: sc.id, name: sc.name, state: sc.state, results: computeBudget(sc.state) }));
+        }
+
+        function renderCompare() {
+            const data = compareScenarios();
+            const empty = document.getElementById('compare-empty');
+            const wrap = document.getElementById('compare-table-wrap');
+            const table = document.getElementById('compare-table');
+            if (data.length === 0) {
+                empty.classList.remove('hidden');
+                wrap.classList.add('hidden');
+                table.innerHTML = '';
+                return;
+            }
+            empty.classList.add('hidden');
+            wrap.classList.remove('hidden');
+
+            const nis = (n) => formatNIS(n);
+            const pct = (n) => `${formatYears(n)}%`;
+            const yrs = (n) => formatYears(n);
+            const cellBase = 'py-2 px-3 border-b border-slate-100 tabular-nums whitespace-nowrap text-center';
+            const labelBase = 'py-2 px-3 border-b border-slate-100 text-right font-medium text-slate-700 bg-white sticky right-0 whitespace-nowrap';
+
+            const sectionRow = (title) =>
+                `<tr><td colspan="${data.length + 1}" class="pt-5 pb-2 px-3 text-xs font-bold text-slate-500 border-b border-slate-200">${title}</td></tr>`;
+
+            // row: תווית, פונקציית ערך, עיצוב; opts.diff - הצגת הפרש מול התרחיש הראשון; opts.best - סימון הנמוך ביותר
+            const row = (label, getter, fmt, opts = {}) => {
+                const vals = data.map(getter);
+                const numeric = vals.every(x => typeof x === 'number');
+                const minVal = (opts.best && numeric && data.length > 1) ? Math.min(...vals) : null;
+                const cells = vals.map((val, i) => {
+                    let extra = '';
+                    if (opts.diff && numeric && i > 0) {
+                        const d = val - vals[0];
+                        if (d !== 0) {
+                            extra = `<div class="text-[11px] font-medium ${d > 0 ? 'text-rose-600' : 'text-emerald-700'}">${d > 0 ? '+' : '-'}${fmt(Math.abs(d))}</div>`;
+                        }
+                    }
+                    const best = (minVal !== null && val === minVal) ? ' bg-emerald-50 text-emerald-900 font-bold' : '';
+                    const strong = opts.strong ? ' font-bold text-slate-900' : '';
+                    return `<td class="${cellBase}${strong}${best}">${escapeHtml(fmt ? fmt(val) : val)}${extra}</td>`;
+                }).join('');
+                return `<tr><td class="${labelBase}${opts.strong ? ' font-bold text-slate-900' : ''}">${escapeHtml(label)}</td>${cells}</tr>`;
+            };
+
+            const head = data.map(sc => `
+                <th class="py-2 px-3 border-b-2 border-slate-300 text-center align-top min-w-[150px]">
+                    <div class="font-bold text-slate-900 break-words">${escapeHtml(sc.name)}</div>
+                    <div class="no-print flex items-center justify-center gap-1 mt-1.5">
+                        <button data-scenario-action="load" data-scenario-id="${escapeHtml(sc.id)}" class="px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">טען למחשבון</button>
+                        <button data-scenario-action="rename" data-scenario-id="${escapeHtml(sc.id)}" class="px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">שנה שם</button>
+                        <button data-scenario-action="delete" data-scenario-id="${escapeHtml(sc.id)}" class="px-2 py-1 rounded-lg border border-rose-200 text-[11px] font-semibold text-rose-700 hover:bg-rose-50">מחק</button>
+                    </div>
+                </th>`).join('');
+
+            const cfgOf = (sc) => NEIGHBORHOOD_CONFIG[sc.state.neighborhood];
+            let html = `<thead><tr><th class="py-2 px-3 border-b-2 border-slate-300 text-right text-xs text-slate-500 bg-white sticky right-0">סעיף</th>${head}</tr></thead><tbody>`;
+
+            html += sectionRow('תוצאות');
+            html += row('סה"כ עלות משוערת', sc => sc.results.grandTotal, nis, { diff: true, best: true, strong: true });
+            html += row('החזר חודשי לבנק', sc => sc.results.combinedMonthly, nis, { diff: true, best: true, strong: true });
+            html += row('אחוז מההכנסה נטו', sc => sc.results.incomePct, pct);
+            html += row('סך הריבית לבנק', sc => sc.results.combinedInterest, nis, { diff: true });
+            html += row('השלמת ותק לקיבוץ', sc => sc.results.seniorityCost, nis);
+            html += row("גמרים קומה א'", sc => sc.results.upperFloorCost, nis);
+            html += row('עלויות הכרחיות', sc => sc.results.mandatoryTotal, nis);
+            html += row('שדרוגים וליווי', sc => sc.results.upgradesTotal, nis);
+            html += row('הצמדה למדד', sc => sc.results.indexationCost, nis);
+            html += row('רזרבת בלת"ם', sc => sc.results.bufferCost, nis);
+
+            html += sectionRow('מימון');
+            html += row('סל 1 (למשכנתא)', sc => sc.results.basket1Total, nis);
+            html += row('סל 2 (מחוץ למשכנתא)', sc => sc.results.basket2Total, nis);
+            html += row(`הון עצמי מינימלי לסל 1 (${B1_MIN_EQUITY_PCT}%)`, sc => sc.results.b1RequiredEquity, nis);
+            html += row('סכום המשכנתא', sc => sc.results.housingLoanNeeded, nis);
+            html += row('החזר משכנתא חודשי', sc => sc.results.housingMonthly, nis);
+            html += row('הלוואה רגילה וקצרה', sc => sc.results.gapLoanNeeded, nis);
+            html += row('החזר הלוואה חודשי', sc => sc.results.gapMonthly, nis);
+
+            html += sectionRow('הגדרות התרחיש');
+            html += row('שכונה', sc => cfgOf(sc).name);
+            html += row('מסלול בנייה', sc => cfgOf(sc).modes[sc.state.mode].label);
+            html += row('תרחיש בסיס', sc => sc.state.preset ? PRESET_LABELS[sc.state.preset] : `מותאם אישית (בסיס: ${PRESET_LABELS[sc.state.basePreset]})`);
+            STATIC_PARAMS.forEach(def => {
+                const fmt = def.unit === '₪' ? nis : def.unit === '%' ? pct : yrs;
+                html += row(def.label, sc => sc.state.values[def.key], fmt);
+            });
+
+            html += sectionRow('סעיפי עלות');
+            allItems().forEach(item => {
+                html += row(item.title, sc => sc.state.values[item.id], nis);
+            });
+
+            html += '</tbody>';
+            table.innerHTML = html;
+        }
+
+        function buildExportData() {
+            return {
+                app: FILE_APP_ID,
+                appVersion: APP_VERSION,
+                formatVersion: FILE_FORMAT_VERSION,
+                exportedAt: new Date().toISOString(),
+                current: getState(),
+                scenarios: scenarios.map(sc => ({ id: sc.id, name: sc.name, state: sc.state }))
+            };
+        }
+
+        function exportToFile() {
+            const data = buildExportData();
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${FILE_APP_ID}-${data.exportedAt.slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(`הקובץ יוצא (${scenarios.length} תרחישים + המצב הנוכחי)`);
+        }
+
+        /**
+         * שחזור מנתוני ייצוא: מחליף את רשימת התרחישים ואת המצב הנוכחי.
+         * כל הנתונים נבדקים לפני שמשהו משתנה - קובץ לא תקין לא משנה דבר.
+         */
+        function importData(data) {
+            if (!data || typeof data !== 'object') throw new Error('הקובץ אינו בפורמט JSON תקין');
+            if (data.app !== FILE_APP_ID) throw new Error('הקובץ לא נוצר במחשבון הזה');
+            if (typeof data.formatVersion !== 'number' || data.formatVersion > FILE_FORMAT_VERSION) throw new Error('גרסת הקובץ אינה נתמכת');
+            const nextScenarios = sanitizeScenarios(data.scenarios || []);
+            const nextState = data.current ? normalizeState(data.current) : null;
+            scenarios = nextScenarios;
+            if (nextState) setState(nextState);
+            scenariosChanged();
+            return { scenarios: scenarios.length, stateRestored: !!nextState };
+        }
+
+        function handleImportFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const res = importData(JSON.parse(reader.result));
+                    showToast(`הקובץ נטען: ${res.scenarios} תרחישים${res.stateRestored ? ' + המצב הנוכחי' : ''}`);
+                } catch (e) {
+                    console.error('שגיאת טעינת קובץ:', e);
+                    showToast(`הטעינה נכשלה: ${e.message}`);
+                }
+            };
+            reader.onerror = () => showToast('הטעינה נכשלה: לא ניתן לקרוא את הקובץ');
+            reader.readAsText(file);
+        }
+
+        /* ===================== API לשליטה בפרמטרים ===================== */
+
+        const deepCopy = (obj) => JSON.parse(JSON.stringify(obj));
+
+        window.BudgetAPI = {
+            version: APP_VERSION,
+            // תיאור כל הפרמטרים: מפתח, תווית, יחידה, טווח נוכחי, צעד הסליידר, רזולוציה וערך
+            listParams() {
+                return allParamKeys().map(key => {
+                    const def = getParamDef(key);
+                    const { min, max, step } = getParamRange(key);
+                    return { key, label: def.label, unit: def.unit, min, max, sliderStep: step, resolution: INPUT_RESOLUTION, value: getParam(key) };
+                });
+            },
+            get(key) { return getParam(key); },
+            set(key, value) { return setParam(key, value); },
+            // קביעת כמה פרמטרים בחישוב אחד. כל המפתחות והערכים נבדקים לפני שמשהו משתנה.
+            setMany(valuesByKey) {
+                Object.entries(valuesByKey).forEach(([key, value]) => {
+                    if (!getParamDef(key)) throw new Error(`Unknown parameter: ${key}`);
+                    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`Invalid value for ${key}: ${value}`);
+                });
+                const applied = {};
+                Object.entries(valuesByKey).forEach(([key, value]) => { applied[key] = setParam(key, value, { silent: true }); });
+                recalculateAll();
+                return applied;
+            },
+            listNeighborhoods() {
+                return Object.keys(NEIGHBORHOOD_CONFIG).map(id => ({
+                    id,
+                    name: NEIGHBORHOOD_CONFIG[id].name,
+                    defaultMode: NEIGHBORHOOD_CONFIG[id].defaultMode,
+                    modes: Object.keys(NEIGHBORHOOD_CONFIG[id].modes).map(m => ({ id: m, label: NEIGHBORHOOD_CONFIG[id].modes[m].label }))
+                }));
+            },
+            setNeighborhood(id) {
+                if (!NEIGHBORHOOD_CONFIG[id]) throw new Error(`Unknown neighborhood: ${id}`);
+                setNeighborhood(id);
+                return deepCopy(getState());
+            },
+            setMode(modeId) {
+                if (!NEIGHBORHOOD_CONFIG[selectedNeighborhoodId].modes[modeId]) throw new Error(`Unknown mode for ${selectedNeighborhoodId}: ${modeId}`);
+                setBuildMode(modeId);
+                return deepCopy(getState());
+            },
+            listPresets() { return PRESET_LEVELS.slice(); },
+            applyPreset(level) {
+                if (!PRESET_LEVELS.includes(level)) throw new Error(`Unknown preset: ${level}`);
+                applyPreset(level, true);
+                return deepCopy(getState());
+            },
+            getState() { return deepCopy(getState()); },
+            setState(state) { return deepCopy(setState(state)); },
+            getResults() { return deepCopy(lastResults); },
+            // חישוב תוצאות למצב כלשהו בלי לשנות את המסך
+            compute(state) { return computeBudget(normalizeState(state)); },
+            getConstants() {
+                return {
+                    MAX_SENIORITY_YEARS, POINT_VALUE_NIS, BASE_HOUSE_VALUE,
+                    SHORT_LOAN_YEARS, SHORT_LOAN_RATE, B1_MIN_EQUITY_PCT
+                };
+            },
+            scenarios: {
+                list() { return deepCopy(scenarios); },
+                save(name) { return deepCopy(saveScenario(name)); },
+                load(id) { return deepCopy(loadScenario(id)); },
+                rename(id, name) { return deepCopy(renameScenario(id, name)); },
+                remove(id) { return deleteScenario(id); },
+                clear() { scenarios = []; scenariosChanged(); },
+                compare() { return deepCopy(compareScenarios()); }
+            },
+            exportData() { return deepCopy(buildExportData()); },
+            importData(data) { return importData(data); },
+            exportToFile() { exportToFile(); },
+            showTab(name) { showTab(name === 'compare' ? 'compare' : 'calculator'); },
+            // cb(state, results) נקרא אחרי כל חישוב מחדש. מחזיר פונקציה לביטול הרישום.
+            onChange(cb) {
+                if (typeof cb !== 'function') throw new Error('onChange expects a function');
+                changeListeners.push(cb);
+                return () => {
+                    const i = changeListeners.indexOf(cb);
+                    if (i >= 0) changeListeners.splice(i, 1);
+                };
+            }
+        };
 
         function showToast(message) {
             const toast = document.getElementById('toast');
@@ -1642,7 +2264,7 @@
         function copySummary() {
             const cfg = NEIGHBORHOOD_CONFIG[selectedNeighborhoodId];
             const mode = cfg.modes[selectedModeId];
-            const seniority = formatYears(seniorityYears);
+            const seniority = formatYears(paramValues.seniority);
             const seniorityCost = document.getElementById('sum-seniority').textContent;
             const upperCost = document.getElementById('sum-upper').textContent;
             const mandatoryCost = document.getElementById('sum-mandatory').textContent;
@@ -1653,8 +2275,8 @@
             const basket2 = document.getElementById('out-basket2').textContent;
             const b1RequiredEquity = document.getElementById('out-b1-required-equity').textContent;
             const housingLoan = document.getElementById('out-housing-loan').textContent;
-            const indexPct = parseFloat(document.getElementById('slider-indexation').value).toFixed(1).replace(/\.0$/, '');
-            const bufferPct = Math.round(parseFloat(document.getElementById('slider-buffer').value) || 0);
+            const indexPct = formatYears(paramValues.indexation);
+            const bufferPct = formatYears(paramValues.buffer);
             const monthly = document.getElementById('out-monthly-payment').textContent;
             const incomePct = document.getElementById('out-income-pct').textContent;
             const b1ShortfallHidden = document.getElementById('b1-shortfall-row').classList.contains('hidden');
@@ -1718,48 +2340,47 @@ ${gapLoanLine}
 
         function initApp() {
             fillConstantTexts();
+            document.getElementById('app-version').textContent = APP_VERSION;
+
+            // ערכי ההתחלה של הפרמטרים הקבועים נקראים מה-HTML (מקור אחד לברירות המחדל)
+            document.getElementById('slider-seniority').max = MAX_SENIORITY_YEARS;
+            STATIC_PARAMS.forEach(def => {
+                const el = document.getElementById(def.slider);
+                const initial = parseFloat(el.getAttribute('value'));
+                if (Number.isFinite(initial)) paramValues[def.key] = initial;
+            });
+
             renderNeighborhoodAndModes();
+            bindParamControls(STATIC_PARAMS.map(d => d.key));
             applyPreset('realistic', true);
 
-            const sliderSeniority = document.getElementById('slider-seniority');
-            const numSeniority = document.getElementById('num-seniority');
+            loadPersistedScenarios();
+            document.getElementById('scenario-count').textContent = scenarios.length;
 
-            sliderSeniority.max = MAX_SENIORITY_YEARS;
-            numSeniority.max = MAX_SENIORITY_YEARS;
-            const clampYears = (val) => {
-                if (isNaN(val)) val = 0;
-                return Math.round(Math.min(MAX_SENIORITY_YEARS, Math.max(0, val)) * 100) / 100;
-            };
-            seniorityYears = clampYears(parseFloat(sliderSeniority.value));
-
-            sliderSeniority.addEventListener('input', () => {
-                seniorityYears = clampYears(parseFloat(sliderSeniority.value));
-                numSeniority.value = formatYears(seniorityYears);
-                recalculateAll();
+            document.getElementById('import-file').addEventListener('change', (e) => {
+                handleImportFile(e.target.files[0]);
+                e.target.value = '';
             });
-
-            // הערך שהוקלד הוא זה שנכנס לחישוב; הסליידר רק מתמקם בצעד הקרוב אליו
-            numSeniority.addEventListener('input', () => {
-                seniorityYears = clampYears(parseFloat(numSeniority.value));
-                sliderSeniority.value = seniorityYears;
-                recalculateAll();
+            document.getElementById('scenario-name').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') saveScenarioFromUI();
             });
-
-            // ביציאה מהשדה מציגים את הערך שבאמת חושב (אחרי הגבלה לטווח)
-            numSeniority.addEventListener('change', () => {
-                numSeniority.value = formatYears(seniorityYears);
-            });
-
-            ['slider-upper-floor', 'slider-indexation', 'slider-buffer'].forEach(id => {
-                document.getElementById(id).addEventListener('input', () => {
-                    if (id === 'slider-upper-floor') upperFloorEdited = true;
-                    clearActivePresets();
-                    recalculateAll();
-                });
-            });
-
-            ['slider-equity', 'slider-years', 'slider-rate', 'slider-income'].forEach(id => {
-                document.getElementById(id).addEventListener('input', recalculateAll);
+            document.getElementById('compare-table').addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-scenario-action]');
+                if (!btn) return;
+                const id = btn.dataset.scenarioId;
+                const action = btn.dataset.scenarioAction;
+                const sc = scenarios.find(s => s.id === id);
+                if (!sc) return;
+                if (action === 'load') {
+                    loadScenario(id);
+                    showTab('calculator');
+                    showToast(`התרחיש "${sc.name}" נטען למחשבון`);
+                } else if (action === 'rename') {
+                    const name = window.prompt('שם חדש לתרחיש:', sc.name);
+                    if (name !== null) renameScenario(id, name);
+                } else if (action === 'delete') {
+                    if (window.confirm(`למחוק את התרחיש "${sc.name}"?`)) deleteScenario(id);
+                }
             });
 
             document.addEventListener('click', (e) => {
