@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Concept house 3D model</title>
-<meta name="claude:search" content="Interactive 3D massing model of a two-storey 220 sqm concept house with a tiled gable roof, covered parking and a front porch. Drag to orbit, scroll to zoom, and use the buttons to hide the roof or the upper floor and look inside. Concept design only, not for permit or construction.">
+<meta name="claude:search" content="Interactive 3D massing model of a two-storey 220 sqm concept house with a tiled gable roof, covered parking and a front porch. Furnished, with stair railings and procedural textures for plaster, stone, roof tiles, wood and floors. Drag to orbit, scroll to zoom, and use the buttons to hide the roof, the upper floor or the furniture and look inside. Concept design only, not for permit or construction.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#e9edf0;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#1f2428}
@@ -68,34 +68,124 @@ Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, n
 sun.shadow.bias = -0.0004;
 scene.add(sun);
 
+// ---- procedural textures: drawn on a canvas, tiled in metres -------------
+function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function tex(sizeM, draw, px = 256) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = px;
+  const g = cv.getContext('2d'); draw(g, px, rnd(7));
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / sizeM, 1 / sizeM);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, v * k | 0))).join(',')})`;
+function speckle(g, px, r, c, n, amp, sz = 2) {
+  g.fillStyle = rgb(c); g.fillRect(0, 0, px, px);
+  for (let i = 0; i < n; i++) { g.fillStyle = rgb(c, 1 + (r() - 0.5) * amp); g.fillRect(r() * px, r() * px, sz, sz); }
+}
+const K = S.colors;
+const TEX = {
+  plaster: tex(1.2, (g, p, r) => speckle(g, p, r, K.plaster, 9000, 0.10)),
+  interior: tex(1.2, (g, p, r) => speckle(g, p, r, K.interior, 4000, 0.04)),
+  grass: tex(2.5, (g, p, r) => speckle(g, p, r, K.grass, 16000, 0.35, 3)),
+  fabric: tex(0.4, (g, p, r) => speckle(g, p, r, K.fabric, 12000, 0.22)),
+  fabric_dark: tex(0.4, (g, p, r) => speckle(g, p, r, K.fabric_dark, 12000, 0.25)),
+  rug: tex(0.8, (g, p, r) => { speckle(g, p, r, K.rug, 9000, 0.2); g.strokeStyle = rgb(K.rug, 0.75); g.lineWidth = 6;
+    g.strokeRect(20, 20, p - 40, p - 40); }),
+  stone: tex(1.2, (g, p, r) => {          // coursed rubble: 4 courses of 30 cm, random joint spacing
+    g.fillStyle = rgb(K.stone, 0.62); g.fillRect(0, 0, p, p);
+    const h = p / 4;
+    for (let row = 0; row < 4; row++) { let x = -r() * 40;
+      while (x < p) { const w = 36 + r() * 60; g.fillStyle = rgb(K.stone, 0.85 + r() * 0.35);
+        g.fillRect(x + 2, row * h + 2, w - 4, h - 4); x += w; } }
+  }),
+  roof: tex(0.9, (g, p, r) => {           // flat tiles: 3 rows, half-bond
+    g.fillStyle = rgb(K.roof, 0.7); g.fillRect(0, 0, p, p);
+    const h = p / 3, w = p / 3;
+    for (let row = 0; row < 3; row++) for (let i = -1; i < 4; i++) {
+      g.fillStyle = rgb(K.roof, 0.9 + r() * 0.3); g.fillRect(i * w + (row % 2) * w / 2 + 1.5, row * h + 3, w - 3, h - 4); }
+  }),
+  wood: tex(0.6, (g, p, r) => {           // vertical grain
+    g.fillStyle = rgb(K.wood); g.fillRect(0, 0, p, p);
+    for (let i = 0; i < 90; i++) { g.fillStyle = rgb(K.wood, 0.8 + r() * 0.4); g.fillRect(r() * p, 0, 1 + r() * 3, p); }
+  }),
+  stair: tex(0.6, (g, p, r) => { g.fillStyle = rgb(K.stair); g.fillRect(0, 0, p, p);
+    for (let i = 0; i < 90; i++) { g.fillStyle = rgb(K.stair, 0.85 + r() * 0.3); g.fillRect(0, r() * p, p, 1 + r() * 2); } }),
+  floor_wood: tex(1.2, (g, p, r) => {     // planks 15 cm wide
+    const n = 8, h = p / n;
+    for (let i = 0; i < n; i++) { g.fillStyle = rgb(K.floor_wood, 0.86 + r() * 0.28); g.fillRect(0, i * h, p, h);
+      g.fillStyle = rgb(K.floor_wood, 0.6); g.fillRect(0, i * h, p, 1.5); g.fillRect(r() * p, i * h, 1.5, h); }
+  }),
+  floor_tile: tex(1.2, (g, p, r) => {     // 60 x 60 cm tiles
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = rgb(K.floor_tile, 0.96 + r() * 0.08);
+      g.fillRect(i * p / 2, j * p / 2, p / 2, p / 2); }
+    g.fillStyle = rgb(K.floor_tile, 0.72); for (let i = 0; i < 2; i++) { g.fillRect(i * p / 2, 0, 2, p); g.fillRect(0, i * p / 2, p, 2); }
+  }),
+  floor_wet: tex(0.6, (g, p, r) => {      // 30 x 30 cm tiles
+    g.fillStyle = rgb(K.floor_wet); g.fillRect(0, 0, p, p);
+    g.fillStyle = rgb(K.floor_wet, 0.75); for (let i = 0; i < 2; i++) { g.fillRect(i * p / 2, 0, 3, p); g.fillRect(0, i * p / 2, p, 3); }
+  }),
+  paving: tex(0.8, (g, p, r) => {         // 20 x 10 cm pavers
+    g.fillStyle = rgb(K.paving, 0.7); g.fillRect(0, 0, p, p);
+    const w = p / 4, h = p / 8;
+    for (let row = 0; row < 8; row++) for (let i = -1; i < 5; i++) { g.fillStyle = rgb(K.paving, 0.9 + r() * 0.25);
+      g.fillRect(i * w + (row % 2) * w / 2 + 1, row * h + 1, w - 2, h - 2); }
+  }),
+};
 const mats = {}, groups = {};
 for (const [k, c] of Object.entries(S.colors)) {
+  const glass = k === 'glass', shiny = ['counter', 'white', 'steel_light', 'car_a', 'car_b', 'dark'].includes(k);
   mats[k] = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255), roughness: k === 'glass' ? 0.1 : 0.9,
-    transparent: k === 'glass', opacity: k === 'glass' ? 0.45 : 1 });
+    color: TEX[k] ? 0xffffff : new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255), map: TEX[k] || null,
+    roughness: glass ? 0.1 : shiny ? 0.35 : 0.9, metalness: k.startsWith('car') || k === 'steel_light' ? 0.4 : 0,
+    transparent: glass, opacity: glass ? 0.4 : 1 });
+}
+// texture coordinates in metres, projected along the dominant axis of each face
+function worldUV(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  g.computeVertexNormals();
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    if (ay >= ax && ay >= az) { uv[2 * i] = p.getX(i); uv[2 * i + 1] = -p.getZ(i); }
+    else if (ax >= az) { uv[2 * i] = -p.getZ(i); uv[2 * i + 1] = p.getY(i); }
+    else { uv[2 * i] = p.getX(i); uv[2 * i + 1] = p.getY(i); }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
 }
 const edgeMat = new THREE.LineBasicMaterial({ color: 0x30363c, transparent: true, opacity: 0.35 });
-function add(geo, m, g) {
-  if (!groups[g]) { groups[g] = new THREE.Group(); scene.add(groups[g]); }
+const furn = [];
+function add(geo, m, g, f) {
+  if (!groups[g]) { groups[g] = new THREE.Group(); groups[g].name = g; scene.add(groups[g]); }
+  let parent = groups[g];
+  if (f) {
+    if (!groups[g + '_f']) { groups[g + '_f'] = new THREE.Group(); groups[g + '_f'].name = g + '_furniture';
+      groups[g].add(groups[g + '_f']); furn.push(groups[g + '_f']); }
+    parent = groups[g + '_f'];
+  }
+  if (TEX[m]) geo = worldUV(geo);
   const mesh = new THREE.Mesh(geo, mats[m]);
   mesh.castShadow = m !== 'glass' && m !== 'grass';
   mesh.receiveShadow = true;
-  groups[g].add(mesh);
-  if (m !== 'grass') mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), edgeMat));
+  parent.add(mesh);
+  if (!f && !['grass', 'floor_tile', 'floor_wood', 'floor_wet'].includes(m)) {
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), edgeMat); e.userData.helper = true; mesh.add(e);
+  }
   return mesh;
 }
 for (const b of S.boxes) {
   const [x0, y0, z0, x1, y1, z1] = b.b.map(v => v * cm);
   const geo = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0);
   geo.translate((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2);
-  add(geo, b.m, b.g);
+  add(geo, b.m, b.g, b.f);
 }
 for (const p of S.prisms) {
   const sh = new THREE.Shape(p.p.map(([y, z]) => new THREE.Vector2(y * cm, z * cm)));
   const geo = new THREE.ExtrudeGeometry(sh, { depth: (p.x[1] - p.x[0]) * cm, bevelEnabled: false });
   geo.rotateY(Math.PI / 2);           // shape (y, z) -> world (-Z, Y), extrusion -> +X
   geo.translate(p.x[0] * cm, 0, 0);
-  add(geo, p.m, p.g);
+  add(geo, p.m, p.g, p.f);
 }
 
 const labels = { roof: 'Roof', upper: 'Upper floor', ground: 'Ground floor', site: 'Site + parking' };
@@ -104,6 +194,12 @@ for (const [g, name] of Object.entries(labels)) {
   const b = document.createElement('button');
   b.textContent = name; b.setAttribute('aria-pressed', 'true');
   b.onclick = () => { groups[g].visible = !groups[g].visible; b.setAttribute('aria-pressed', groups[g].visible); };
+  tg.appendChild(b);
+}
+{
+  const b = document.createElement('button');
+  b.textContent = 'Furniture'; b.setAttribute('aria-pressed', 'true');
+  b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; furn.forEach(f => f.visible = on); b.setAttribute('aria-pressed', on); };
   tg.appendChild(b);
 }
 const views = { 'Front': [-7, 9, 21], 'Rear': [14, 10, -32], 'Left': [-23, 8, -1], 'Right': [34, 9, -1], 'Top': [5, 34, -5.9] };
@@ -123,7 +219,14 @@ addEventListener('resize', size); size();
 const h0 = location.hash.slice(1);
 setView(views[h0] ? h0 : 'Front');
 window.__ready = true;
-window.__api = { groups, setView };
+window.__api = { groups, setView, camera, controls,
+  async exportGLB() {          // used by the build script to write the textured .glb
+    const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+    const hidden = []; scene.traverse(o => { if (o.userData.helper) { hidden.push(o); o.removeFromParent(); } });
+    const buf = await new GLTFExporter().parseAsync(scene, { binary: true });
+    let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+    return btoa(s);
+  } };
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 </script>
 </body>

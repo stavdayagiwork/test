@@ -1,0 +1,33 @@
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1 });
+  const errs = [];
+  p.on('pageerror', e => errs.push(String(e)));
+  p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  await p.route('https://cdn.jsdelivr.net/npm/three@*/**', r => {
+    const f = path.join(__dirname, 'node_modules/three', r.request().url().split(/three@[^/]+\//)[1]);
+    r.fulfill({ body: fs.readFileSync(f), contentType: 'text/javascript' });
+  });
+  await p.goto('file:///home/user/test/house/3d/index.html');
+  await p.waitForFunction('window.__ready', null, { timeout: 30000 });
+  const out = '/home/user/test/house/png/';
+  const snap = async n => { await p.waitForTimeout(800); await p.screenshot({ path: out + n + '.png' }); };
+  await p.evaluate(() => window.__api.setView('Front')); await snap('3d_front');
+  await p.evaluate(() => window.__api.setView('Rear')); await snap('3d_rear');
+  await p.evaluate(() => { const a = window.__api; a.groups.roof.visible = false; a.groups.upper.visible = false;
+    a.camera.position.set(-3, 15, 6); a.controls.target.set(5, 0.5, -6); a.controls.update(); });
+  await snap('3d_ground_open');
+  await p.evaluate(() => { const a = window.__api; a.groups.upper.visible = true;
+    a.camera.position.set(-3, 17, 5); a.controls.target.set(5, 3.6, -5); a.controls.update(); });
+  await snap('3d_upper_open');
+  await p.evaluate(() => { const a = window.__api; a.groups.upper.visible = false;
+    a.camera.position.set(8.2, 2.2, -7.4); a.controls.target.set(8.7, 1.3, -2.0); a.controls.update(); });
+  await snap('3d_stairs');
+  await p.evaluate(() => { const a = window.__api; a.groups.roof.visible = true; a.groups.upper.visible = true; });
+  const b64 = await p.evaluate(() => window.__api.exportGLB());
+  fs.writeFileSync('/home/user/test/house/3d/house_3d.glb', Buffer.from(b64, 'base64'));
+  console.log('glb bytes', Buffer.from(b64, 'base64').length, 'errors:', errs);
+  await b.close();
+})();

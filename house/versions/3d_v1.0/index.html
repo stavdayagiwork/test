@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Concept house 3D model</title>
+<meta name="claude:search" content="Interactive 3D massing model of a two-storey 220 sqm concept house with a tiled gable roof, covered parking and a front porch. Drag to orbit, scroll to zoom, and use the buttons to hide the roof or the upper floor and look inside. Concept design only, not for permit or construction.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#e9edf0;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#1f2428}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .panel{position:fixed;left:12px;top:12px;background:rgba(255,255,255,.92);border:1px solid #cfd6dc;border-radius:8px;padding:10px 12px;max-width:300px;font-size:13px;line-height:1.45}
+  .panel h1{font-size:15px;margin:0 0 2px}
+  .ver{color:#5b6670;font-size:12px;margin-bottom:8px}
+  .row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  button{font:inherit;padding:5px 9px;border:1px solid #9aa5ae;border-radius:6px;background:#fff;color:#1f2428;cursor:pointer}
+  button[aria-pressed="false"]{background:#dfe4e8;color:#6a7480;text-decoration:line-through}
+  button:focus-visible{outline:2px solid #1f6feb;outline-offset:1px}
+  .facts{color:#3d4650;font-size:12px}
+  .warn{position:fixed;left:0;right:0;bottom:0;background:#8a1c1c;color:#fff;text-align:center;font-size:13px;padding:6px 10px;font-weight:600}
+  #err{display:none;position:fixed;inset:0;place-items:center;text-align:center;padding:24px;font-size:15px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel">
+  <h1>Modern rustic house - 220 sqm</h1>
+  <div class="ver">3D model v1.0 &middot; 29.12.2026</div>
+  <div class="row" id="toggles"></div>
+  <div class="row" id="views"></div>
+  <div class="facts" id="facts"></div>
+  <div class="facts">Drag: orbit &middot; right-drag: pan &middot; wheel: zoom</div>
+</div>
+<div class="warn">CONCEPT DESIGN ONLY - NOT FOR PERMIT - NOT FOR CONSTRUCTION</div>
+<div id="err">The 3D library could not be loaded.</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+            "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}
+</script>
+<script>window.SCENE = {"version":"1.0","plans_version":"1.1","colors":{"plaster":[236,229,214],"stone":[168,152,128],"interior":[245,243,238],"slab":[200,200,198],"roof":[66,70,76],"glass":[150,200,225],"door":[92,64,44],"stair":[190,160,120],"wood":[150,108,66],"steel":[40,40,44],"paving":[150,150,150],"grass":[126,160,104]},"boxes":[{"b":[360,0,-30,395,25,90],"m":"stone","g":"ground"},{"b":[360,0,90,395,25,280],"m":"plaster","g":"ground"},{"b":[395,0,-30,505,25,0],"m":"stone","g":"ground"},{"b":[395,0,220,505,25,280],"m":"plaster","g":"ground"},{"b":[395,10.5,0,505,14.5,220],"m":"door","g":"ground"},{"b":[505,0,-30,620,25,90],"m":"stone","g":"ground"},{"b":[505,0,90,620,25,280],"m":"plaster","g":"ground"},{"b":[620,0,-30,680,25,90],"m":"stone","g":"ground"},{"b":[620,0,90,680,25,150],"m":"plaster","g":"ground"},{"b":[620,0,210,680,25,280],"m":"plaster","g":"ground"},{"b":[620,10.5,150,680,14.5,210],"m":"glass","g":"ground"},{"b":[680,0,-30,1000,25,90],"m":"stone","g":"ground"},{"b":[680,0,90,1000,25,280],"m":"plaster","g":"ground"},{"b":[0,1175,-30,255,1200,90],"m":"stone","g":"ground"},{"b":[0,1175,90,255,1200,280],"m":"plaster","g":"ground"},{"b":[255,1175,-30,655,1200,0],"m":"stone","g":"ground"},{"b":[255,1175,240,655,1200,280],"m":"plaster","g":"ground"},{"b":[255,1185.5,0,655,1189.5,240],"m":"glass","g":"ground"},{"b":[655,1175,-30,1000,1200,90],"m":"stone","g":"ground"},{"b":[655,1175,90,1000,1200,280],"m":"plaster","g":"ground"},{"b":[0,460,-30,25,475,90],"m":"stone","g":"ground"},{"b":[0,460,90,25,475,280],"m":"plaster","g":"ground"},{"b":[0,475,-30,25,565,0],"m":"stone","g":"ground"},{"b":[0,475,215,25,565,280],"m":"plaster","g":"ground"},{"b":[10.5,475,0,14.5,565,215],"m":"glass","g":"ground"},{"b":[0,565,-30,25,850,90],"m":"stone","g":"ground"},{"b":[0,565,90,25,850,280],"m":"plaster","g":"ground"},{"b":[0,850,-30,25,1050,90],"m":"stone","g":"ground"},{"b":[0,850,90,25,1050,100],"m":"plaster","g":"ground"},{"b":[0,850,220,25,1050,280],"m":"plaster","g":"ground"},{"b":[10.5,850,100,14.5,1050,220],"m":"glass","g":"ground"},{"b":[0,1050,-30,25,1175,90],"m":"stone","g":"ground"},{"b":[0,1050,90,25,1175,280],"m":"plaster","g":"ground"},{"b":[975,25,-30,1000,640,90],"m":"stone","g":"ground"},{"b":[975,25,90,1000,640,280],"m":"plaster","g":"ground"},{"b":[975,640,-30,1000,820,90],"m":"stone","g":"ground"},{"b":[975,640,90,1000,820,105],"m":"plaster","g":"ground"},{"b":[975,640,210,1000,820,280],"m":"plaster","g":"ground"},{"b":[985.5,640,105,989.5,820,210],"m":"glass","g":"ground"},{"b":[975,820,-30,1000,1175,90],"m":"stone","g":"ground"},{"b":[975,820,90,1000,1175,280],"m":"plaster","g":"ground"},{"b":[0,0,-30,130,30,90],"m":"stone","g":"ground"},{"b":[0,0,90,130,30,280],"m":"plaster","g":"ground"},{"b":[130,0,-30,230,30,90],"m":"stone","g":"ground"},{"b":[130,0,90,230,30,100],"m":"plaster","g":"ground"},{"b":[130,0,200,230,30,280],"m":"plaster","g":"ground"},{"b":[130,13.0,100,230,17.0,200],"m":"glass","g":"ground"},{"b":[230,0,-30,360,30,90],"m":"stone","g":"ground"},{"b":[230,0,90,360,30,280],"m":"plaster","g":"ground"},{"b":[0,430,-30,360,460,90],"m":"stone","g":"ground"},{"b":[0,430,90,360,460,280],"m":"plaster","g":"ground"},{"b":[0,30,-30,30,430,90],"m":"stone","g":"ground"},{"b":[0,30,90,30,430,280],"m":"plaster","g":"ground"},{"b":[330,30,0,360,250,280],"m":"interior","g":"ground"},{"b":[330,250,200,360,330,280],"m":"interior","g":"ground"},{"b":[330,330,0,360,430,280],"m":"interior","g":"ground"},{"b":[535,25,0,545,60,280],"m":"interior","g":"ground"},{"b":[535,60,210,545,150,280],"m":"interior","g":"ground"},{"b":[535,150,0,545,290,280],"m":"interior","g":"ground"},{"b":[535,290,210,545,380,280],"m":"interior","g":"ground"},{"b":[535,380,0,545,450,280],"m":"interior","g":"ground"},{"b":[535,450,0,765,460,280],"m":"interior","g":"ground"},{"b":[545,215,0,755,225,280],"m":"interior","g":"ground"},{"b":[755,25,0,765,450,280],"m":"interior","g":"ground"},{"b":[805,975,0,815,1175,280],"m":"interior","g":"ground"},{"b":[815,975,0,850,985,280],"m":"interior","g":"ground"},{"b":[850,975,210,940,985,280],"m":"interior","g":"ground"},{"b":[940,975,0,975,985,280],"m":"interior","g":"ground"},{"b":[0,0,320,80,25,580],"m":"plaster","g":"upper"},{"b":[80,0,320,280,25,425],"m":"plaster","g":"upper"},{"b":[80,0,535,280,25,580],"m":"plaster","g":"upper"},{"b":[80,10.5,425,280,14.5,535],"m":"glass","g":"upper"},{"b":[280,0,320,620,25,580],"m":"plaster","g":"upper"},{"b":[620,0,320,680,25,470],"m":"plaster","g":"upper"},{"b":[620,0,530,680,25,580],"m":"plaster","g":"upper"},{"b":[620,10.5,470,680,14.5,530],"m":"glass","g":"upper"},{"b":[680,0,320,820,25,580],"m":"plaster","g":"upper"},{"b":[820,0,320,920,25,425],"m":"plaster","g":"upper"},{"b":[820,0,525,920,25,580],"m":"plaster","g":"upper"},{"b":[820,10.5,425,920,14.5,525],"m":"glass","g":"upper"},{"b":[920,0,320,1000,25,580],"m":"plaster","g":"upper"},{"b":[0,975,320,50,1000,580],"m":"plaster","g":"upper"},{"b":[50,975,320,200,1000,425],"m":"plaster","g":"upper"},{"b":[50,975,535,200,1000,580],"m":"plaster","g":"upper"},{"b":[50,985.5,425,200,989.5,535],"m":"glass","g":"upper"},{"b":[200,975,320,380,1000,580],"m":"plaster","g":"upper"},{"b":[380,975,320,530,1000,425],"m":"plaster","g":"upper"},{"b":[380,975,535,530,1000,580],"m":"plaster","g":"upper"},{"b":[380,985.5,425,530,989.5,535],"m":"glass","g":"upper"},{"b":[530,975,320,745,1000,580],"m":"plaster","g":"upper"},{"b":[745,975,320,895,1000,425],"m":"plaster","g":"upper"},{"b":[745,975,535,895,1000,580],"m":"plaster","g":"upper"},{"b":[745,985.5,425,895,989.5,535],"m":"glass","g":"upper"},{"b":[895,975,320,1000,1000,580],"m":"plaster","g":"upper"},{"b":[0,25,320,25,480,580],"m":"plaster","g":"upper"},{"b":[0,480,320,25,560,425],"m":"plaster","g":"upper"},{"b":[0,480,535,25,560,580],"m":"plaster","g":"upper"},{"b":[10.5,480,425,14.5,560,535],"m":"glass","g":"upper"},{"b":[0,560,320,25,975,580],"m":"plaster","g":"upper"},{"b":[975,25,320,1000,430,580],"m":"plaster","g":"upper"},{"b":[975,430,320,1000,530,425],"m":"plaster","g":"upper"},{"b":[975,430,535,1000,530,580],"m":"plaster","g":"upper"},{"b":[985.5,430,425,989.5,530,535],"m":"glass","g":"upper"},{"b":[975,530,320,1000,975,580],"m":"plaster","g":"upper"},{"b":[385,25,320,395,100,580],"m":"interior","g":"upper"},{"b":[385,100,530,395,190,580],"m":"interior","g":"upper"},{"b":[385,190,320,395,455,580],"m":"interior","g":"upper"},{"b":[525,25,320,535,150,580],"m":"interior","g":"upper"},{"b":[525,150,530,535,240,580],"m":"interior","g":"upper"},{"b":[525,240,320,535,285,580],"m":"interior","g":"upper"},{"b":[395,285,320,755,295,580],"m":"interior","g":"upper"},{"b":[25,455,320,280,465,580],"m":"interior","g":"upper"},{"b":[280,455,530,370,465,580],"m":"interior","g":"upper"},{"b":[370,455,320,600,465,580],"m":"interior","g":"upper"},{"b":[600,455,530,690,465,580],"m":"interior","g":"upper"},{"b":[690,455,320,765,465,580],"m":"interior","g":"upper"},{"b":[755,25,320,765,455,580],"m":"interior","g":"upper"},{"b":[25,575,320,230,585,580],"m":"interior","g":"upper"},{"b":[230,575,530,320,585,580],"m":"interior","g":"upper"},{"b":[320,575,320,360,585,580],"m":"interior","g":"upper"},{"b":[360,575,530,450,585,580],"m":"interior","g":"upper"},{"b":[450,575,320,680,585,580],"m":"interior","g":"upper"},{"b":[680,575,530,770,585,580],"m":"interior","g":"upper"},{"b":[770,575,320,975,585,580],"m":"interior","g":"upper"},{"b":[335,585,320,345,975,580],"m":"interior","g":"upper"},{"b":[655,585,320,665,975,580],"m":"interior","g":"upper"},{"b":[0,0,-20,1000,1200,0],"m":"slab","g":"ground"},{"b":[0,0,280,1000,25,320],"m":"slab","g":"upper"},{"b":[0,25,280,765,386,320],"m":"slab","g":"upper"},{"b":[975,25,280,1000,386,320],"m":"slab","g":"upper"},{"b":[0,386,280,1000,1200,320],"m":"slab","g":"upper"},{"b":[0,1175,320,1000,1200,350],"m":"plaster","g":"upper"},{"b":[0,1000,320,25,1175,350],"m":"plaster","g":"upper"},{"b":[975,1000,320,1000,1175,350],"m":"plaster","g":"upper"},{"b":[25,25,576,975,975,580],"m":"slab","g":"roof"},{"b":[765,357,0.0,865,386,16.0],"m":"stair","g":"ground"},{"b":[875,125,160.0,975,154,176.0],"m":"stair","g":"ground"},{"b":[765,328,16.0,865,357,32.0],"m":"stair","g":"ground"},{"b":[875,154,176.0,975,183,192.0],"m":"stair","g":"ground"},{"b":[765,299,32.0,865,328,48.0],"m":"stair","g":"ground"},{"b":[875,183,192.0,975,212,208.0],"m":"stair","g":"ground"},{"b":[765,270,48.0,865,299,64.0],"m":"stair","g":"ground"},{"b":[875,212,208.0,975,241,224.0],"m":"stair","g":"ground"},{"b":[765,241,64.0,865,270,80.0],"m":"stair","g":"ground"},{"b":[875,241,224.0,975,270,240.0],"m":"stair","g":"ground"},{"b":[765,212,80.0,865,241,96.0],"m":"stair","g":"ground"},{"b":[875,270,240.0,975,299,256.0],"m":"stair","g":"ground"},{"b":[765,183,96.0,865,212,112.0],"m":"stair","g":"ground"},{"b":[875,299,256.0,975,328,272.0],"m":"stair","g":"ground"},{"b":[765,154,112.0,865,183,128.0],"m":"stair","g":"ground"},{"b":[875,328,272.0,975,357,288.0],"m":"stair","g":"ground"},{"b":[765,125,128.0,865,154,144.0],"m":"stair","g":"ground"},{"b":[875,357,288.0,975,386,304.0],"m":"stair","g":"ground"},{"b":[765,25,145.0,975,125,160.0],"m":"stair","g":"ground"},{"b":[1000,-10,210,1560,560,235],"m":"wood","g":"site"},{"b":[1535,0,-30,1550,15,210],"m":"steel","g":"site"},{"b":[1535,535,-30,1550,550,210],"m":"steel","g":"site"},{"b":[1000,-10,-35,1610,560,-29],"m":"paving","g":"site"},{"b":[300,-150,-30,600,0,0],"m":"paving","g":"site"},{"b":[300,-150,0,320,-130,250],"m":"wood","g":"site"},{"b":[580,-150,0,600,-130,250],"m":"wood","g":"site"},{"b":[-500,-700,-40,2100,1700,-30],"m":"grass","g":"site"}],"prisms":[{"p":[[-40,577.14],[500.0,941.38],[1040,577.14],[1040,553.02],[500.0,917.25],[-40,553.02]],"x":[-40,1040],"m":"roof","g":"roof"},{"p":[[0,580],[1000,580],[500.0,917.25]],"x":[0,25],"m":"plaster","g":"roof"},{"p":[[0,580],[1000,580],[500.0,917.25]],"x":[975,1000],"m":"plaster","g":"roof"},{"p":[[-165,240],[0,341.18],[0,351.18],[-165,250]],"x":[285,615],"m":"roof","g":"site"}],"info":{"ridge":9.41,"eave":5.8,"f2f":3.2,"pitch":34.0}};</script>
+<script type="module">
+let THREE, OrbitControls;
+try {
+  THREE = await import('three');
+  ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+} catch (e) { document.getElementById('err').style.display = 'grid'; throw e; }
+
+const S = window.SCENE, cm = 0.01;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe8ee);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+const C = [5, 3.2, -6];            // look-at point (plan centre). plan x -> X, z -> Y, plan y -> -Z
+controls.target.set(...C);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9bdb4, 2.1));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
+sun.position.set(-14, 26, 16);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 80 });
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+
+const mats = {}, groups = {};
+for (const [k, c] of Object.entries(S.colors)) {
+  mats[k] = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255), roughness: k === 'glass' ? 0.1 : 0.9,
+    transparent: k === 'glass', opacity: k === 'glass' ? 0.45 : 1 });
+}
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x30363c, transparent: true, opacity: 0.35 });
+function add(geo, m, g) {
+  if (!groups[g]) { groups[g] = new THREE.Group(); scene.add(groups[g]); }
+  const mesh = new THREE.Mesh(geo, mats[m]);
+  mesh.castShadow = m !== 'glass' && m !== 'grass';
+  mesh.receiveShadow = true;
+  groups[g].add(mesh);
+  if (m !== 'grass') mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), edgeMat));
+  return mesh;
+}
+for (const b of S.boxes) {
+  const [x0, y0, z0, x1, y1, z1] = b.b.map(v => v * cm);
+  const geo = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0);
+  geo.translate((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2);
+  add(geo, b.m, b.g);
+}
+for (const p of S.prisms) {
+  const sh = new THREE.Shape(p.p.map(([y, z]) => new THREE.Vector2(y * cm, z * cm)));
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: (p.x[1] - p.x[0]) * cm, bevelEnabled: false });
+  geo.rotateY(Math.PI / 2);           // shape (y, z) -> world (-Z, Y), extrusion -> +X
+  geo.translate(p.x[0] * cm, 0, 0);
+  add(geo, p.m, p.g);
+}
+
+const labels = { roof: 'Roof', upper: 'Upper floor', ground: 'Ground floor', site: 'Site + parking' };
+const tg = document.getElementById('toggles');
+for (const [g, name] of Object.entries(labels)) {
+  const b = document.createElement('button');
+  b.textContent = name; b.setAttribute('aria-pressed', 'true');
+  b.onclick = () => { groups[g].visible = !groups[g].visible; b.setAttribute('aria-pressed', groups[g].visible); };
+  tg.appendChild(b);
+}
+const views = { 'Front': [-7, 9, 21], 'Rear': [14, 10, -32], 'Left': [-23, 8, -1], 'Right': [34, 9, -1], 'Top': [5, 34, -5.9] };
+function setView(v) { camera.position.set(...views[v]); controls.target.set(...C); controls.update(); }
+const vw = document.getElementById('views');
+for (const v of Object.keys(views)) {
+  const b = document.createElement('button'); b.textContent = v; b.onclick = () => setView(v); vw.appendChild(b);
+}
+document.getElementById('facts').textContent =
+  `Floor to floor ${S.info.f2f.toFixed(2)} m, eaves +${S.info.eave.toFixed(2)}, ridge +${S.info.ridge.toFixed(2)}, roof ${S.info.pitch} deg. Built from plans v${S.plans_version}.`;
+
+function size() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', size); size();
+const h0 = location.hash.slice(1);
+setView(views[h0] ? h0 : 'Front');
+window.__ready = true;
+window.__api = { groups, setView };
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

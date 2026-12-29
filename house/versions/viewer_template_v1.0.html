@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Concept house 3D model</title>
+<meta name="claude:search" content="Interactive 3D massing model of a two-storey 220 sqm concept house with a tiled gable roof, covered parking and a front porch. Drag to orbit, scroll to zoom, and use the buttons to hide the roof or the upper floor and look inside. Concept design only, not for permit or construction.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#e9edf0;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#1f2428}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .panel{position:fixed;left:12px;top:12px;background:rgba(255,255,255,.92);border:1px solid #cfd6dc;border-radius:8px;padding:10px 12px;max-width:300px;font-size:13px;line-height:1.45}
+  .panel h1{font-size:15px;margin:0 0 2px}
+  .ver{color:#5b6670;font-size:12px;margin-bottom:8px}
+  .row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  button{font:inherit;padding:5px 9px;border:1px solid #9aa5ae;border-radius:6px;background:#fff;color:#1f2428;cursor:pointer}
+  button[aria-pressed="false"]{background:#dfe4e8;color:#6a7480;text-decoration:line-through}
+  button:focus-visible{outline:2px solid #1f6feb;outline-offset:1px}
+  .facts{color:#3d4650;font-size:12px}
+  .warn{position:fixed;left:0;right:0;bottom:0;background:#8a1c1c;color:#fff;text-align:center;font-size:13px;padding:6px 10px;font-weight:600}
+  #err{display:none;position:fixed;inset:0;place-items:center;text-align:center;padding:24px;font-size:15px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel">
+  <h1>Modern rustic house - 220 sqm</h1>
+  <div class="ver">3D model v{{V}} &middot; 29.12.2026</div>
+  <div class="row" id="toggles"></div>
+  <div class="row" id="views"></div>
+  <div class="facts" id="facts"></div>
+  <div class="facts">Drag: orbit &middot; right-drag: pan &middot; wheel: zoom</div>
+</div>
+<div class="warn">CONCEPT DESIGN ONLY - NOT FOR PERMIT - NOT FOR CONSTRUCTION</div>
+<div id="err">The 3D library could not be loaded.</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+            "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}
+</script>
+<script>window.SCENE = /*SCENE*/null;</script>
+<script type="module">
+let THREE, OrbitControls;
+try {
+  THREE = await import('three');
+  ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+} catch (e) { document.getElementById('err').style.display = 'grid'; throw e; }
+
+const S = window.SCENE, cm = 0.01;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe8ee);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+const C = [5, 3.2, -6];            // look-at point (plan centre). plan x -> X, z -> Y, plan y -> -Z
+controls.target.set(...C);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9bdb4, 2.1));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
+sun.position.set(-14, 26, 16);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 80 });
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+
+const mats = {}, groups = {};
+for (const [k, c] of Object.entries(S.colors)) {
+  mats[k] = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255), roughness: k === 'glass' ? 0.1 : 0.9,
+    transparent: k === 'glass', opacity: k === 'glass' ? 0.45 : 1 });
+}
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x30363c, transparent: true, opacity: 0.35 });
+function add(geo, m, g) {
+  if (!groups[g]) { groups[g] = new THREE.Group(); scene.add(groups[g]); }
+  const mesh = new THREE.Mesh(geo, mats[m]);
+  mesh.castShadow = m !== 'glass' && m !== 'grass';
+  mesh.receiveShadow = true;
+  groups[g].add(mesh);
+  if (m !== 'grass') mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), edgeMat));
+  return mesh;
+}
+for (const b of S.boxes) {
+  const [x0, y0, z0, x1, y1, z1] = b.b.map(v => v * cm);
+  const geo = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0);
+  geo.translate((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2);
+  add(geo, b.m, b.g);
+}
+for (const p of S.prisms) {
+  const sh = new THREE.Shape(p.p.map(([y, z]) => new THREE.Vector2(y * cm, z * cm)));
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: (p.x[1] - p.x[0]) * cm, bevelEnabled: false });
+  geo.rotateY(Math.PI / 2);           // shape (y, z) -> world (-Z, Y), extrusion -> +X
+  geo.translate(p.x[0] * cm, 0, 0);
+  add(geo, p.m, p.g);
+}
+
+const labels = { roof: 'Roof', upper: 'Upper floor', ground: 'Ground floor', site: 'Site + parking' };
+const tg = document.getElementById('toggles');
+for (const [g, name] of Object.entries(labels)) {
+  const b = document.createElement('button');
+  b.textContent = name; b.setAttribute('aria-pressed', 'true');
+  b.onclick = () => { groups[g].visible = !groups[g].visible; b.setAttribute('aria-pressed', groups[g].visible); };
+  tg.appendChild(b);
+}
+const views = { 'Front': [-7, 9, 21], 'Rear': [14, 10, -32], 'Left': [-23, 8, -1], 'Right': [34, 9, -1], 'Top': [5, 34, -5.9] };
+function setView(v) { camera.position.set(...views[v]); controls.target.set(...C); controls.update(); }
+const vw = document.getElementById('views');
+for (const v of Object.keys(views)) {
+  const b = document.createElement('button'); b.textContent = v; b.onclick = () => setView(v); vw.appendChild(b);
+}
+document.getElementById('facts').textContent =
+  `Floor to floor ${S.info.f2f.toFixed(2)} m, eaves +${S.info.eave.toFixed(2)}, ridge +${S.info.ridge.toFixed(2)}, roof ${S.info.pitch} deg. Built from plans v${S.plans_version}.`;
+
+function size() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', size); size();
+const h0 = location.hash.slice(1);
+setView(views[h0] ? h0 : 'Front');
+window.__ready = true;
+window.__api = { groups, setView };
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
