@@ -1,0 +1,35 @@
+house_plans.py v1.1
+saved /home/user/test/house/house_plans.dxf
+saved /home/user/test/house/house_sheets.dxf
+riser 16.0 cm x 20, floor-to-floor 320, eaves +5.80, ridge structure +9.17, top of tiles +9.41
+net area floor G: 105.0 m2
+   MAMAD             12.00  (doc 12)
+   ENTRANCE FOYER     7.61  (doc 5)
+   GUEST BATH         3.99  (doc 4)
+   LAUNDRY            4.72  (doc 4)
+   STAIRS             7.58  (doc 8)
+   PASSAGE            4.55  (doc 5)
+   DINING            15.60  (doc 14)
+   LIVING ROOM       30.88  (doc 30)
+   KITCHEN           15.05  (doc 15)
+   PANTRY             3.04  (doc 3)
+net area floor U: 86.3 m2
+   MASTER BEDROOM    15.48  (doc 15)
+   WALK-IN CLOSET     3.38  (doc 4)
+   MASTER BATH        5.72  (doc 6)
+   KIDS BATH          5.76  (doc 5)
+   STAIRS             7.58  (doc 8)
+   HALL + FAMILY     12.11  (doc 9)
+   BEDROOM 2         12.09  (doc 12)
+   BEDROOM 3         12.09  (doc 12)
+   BEDROOM 4         12.09  (doc 12)
+ALIGNMENT OF OPENINGS (upper floor axis vs ground floor axis, per facade)
+   front  W07 vs W01  ALIGNED
+   front  W08 vs W02  ALIGNED
+   front  W09         no ground-floor opening below - free
+   rear   W12         no ground-floor opening below - free
+   rear   W13 vs W05  ALIGNED
+   rear   W14         no ground-floor opening below - free
+   left   W10 vs W03  ALIGNED
+   right  W11         no ground-floor opening below - free
+doors read from DXF: 12, windows read from DXF: 14
