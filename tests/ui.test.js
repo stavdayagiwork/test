@@ -38,6 +38,15 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.fill('#duration', '0'); ok('zero duration: chart and table survive', (await badText(p)) === '' && (await p.$$eval('#chart path', l => l.length)) > 0);
   await p.click('#reset'); ok('reset restores the default result', clean(await T(p, 'rEnd')) === '₪90,573,315');
 
+  // --- thousands separators while typing
+  await p.fill('#initial', ''); await p.type('#initial', '600000');
+  ok('separators appear while typing', (await p.inputValue('#initial')) === '600,000' && clean(await T(p, 'rEnd')) === '₪90,573,315');
+  await p.press('#initial', 'Home'); await p.press('#initial', 'ArrowRight'); await p.type('#initial', '5');
+  ok('typing in the middle keeps the caret in place', (await p.inputValue('#initial')) === '6,500,000' && (await p.$eval('#initial', e => e.selectionStart)) === 3);
+  await p.press('#initial', 'Backspace'); ok('deleting re-groups', (await p.inputValue('#initial')) === '600,000');
+  await p.fill('#deposits-0-value', ''); await p.type('#deposits-0-value', '1234567.5'); ok('amount fields in rows and decimals', (await p.inputValue('#deposits-0-value')) === '1,234,567.5');
+  await p.fill('#rate', '12345'); ok('non-amount fields are not grouped', (await p.inputValue('#rate')) === '12345');
+  await p.click('#reset');
   // --- range bar
   await p.check('#deposits-0-limit');
   await p.fill('#deposits-0-from', '50'); await p.fill('#deposits-0-to', '10');
