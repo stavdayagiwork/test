@@ -178,6 +178,27 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
     await p.close();
   } else console.log('Excel checks skipped (no local library given)');
 
+  // --- account storage: a fake of the host's private store, kept apart from the page's own browser storage
+  const fake = `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
+      get: async () => { const v = localStorage.getItem('__fake:' + path); return { exists: v !== null, data: () => JSON.parse(v), metadata: { fromCache: false } }; },
+      set: async d => { window.__sets = (window.__sets || 0) + 1; localStorage.setItem('__fake:' + path, JSON.stringify(d)); } }) } : null };`;
+  const forget = pg => pg.evaluate(() => { for (const k of Object.keys(localStorage)) if (!k.startsWith('__fake:')) localStorage.setItem(k, ''); });   // the browser lost its own copy
+  p = await open(412, fake); await p.waitForTimeout(300);
+  ok('account storage: status shown, nothing written on load', /נשמר בחשבון/.test(await T(p, 'syncMsg')) && !(await p.evaluate(() => window.__sets)));
+  await p.fill('#initial', '123456'); await p.fill('#age', '44'); await p.check('#ageOn'); await p.click('#addWd'); await p.click('#sec-wd .ttl h2'); await p.selectOption('#skin', 'plum');
+  await p.fill('#cfgName', 'תרחיש א'); await p.click('#cfgSave'); await p.waitForTimeout(1800);
+  ok('account storage: changes are written, in few writes', (await p.evaluate(() => window.__sets)) >= 1 && (await p.evaluate(() => window.__sets)) <= 3, await p.evaluate(() => window.__sets));
+  await forget(p); await p.reload(); await p.waitForTimeout(500);
+  ok('account storage: inputs come back after the browser storage is lost', (await p.inputValue('#initial')) === '123,456' && (await p.inputValue('#age')) === '44' && await p.isChecked('#ageOn') && (await p.$$('#wds .flow')).length === 1);
+  ok('account storage: layout, colour style and saved configurations come back', await p.$eval('#sec-wd', e => e.classList.contains('collapsed')) && (await p.getAttribute('html', 'data-skin')) === 'plum' && /תרחיש א/.test(await p.innerText('#cfgList')));
+  ok('account storage: loading does not write back', !(await p.evaluate(() => window.__sets)) && (await badText(p)) === '');
+  await p.evaluate(() => localStorage.setItem('__fake:data/users/u1/calc', JSON.stringify({ state: '{"initial":"x","deposits":7,"__proto__":{"a":1}}', configs: '[1]', layout: '{"order":[5,"nope"]}', prefs: '"zz"' })));
+  await p.reload(); await p.waitForTimeout(500); ok('account storage: a damaged stored document does not break the page', (await badText(p)) === '' && (await p.$$('main>section')).length >= 7);
+  await p.close();
+  p = await open(412, `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: () => ({ get: async () => { throw new Error('offline'); }, set: async () => { throw new Error('offline'); } }) } : null };`);
+  await p.fill('#initial', '5000'); ok('account storage: a failing store falls back to the browser and the page keeps working', /בדפדפן/.test(await T(p, 'syncMsg')) && clean(await T(p, 'rEnd')).startsWith('₪'));
+  await p.close();
+
   ok('no script errors during the whole run', errors.length === 0, errors.slice(0, 5));
   await b.close(); console.log('ui: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('TEST CRASH', e.message.split('\n')[0]); process.exit(1); });
