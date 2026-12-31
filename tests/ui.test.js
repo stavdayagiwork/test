@@ -128,6 +128,17 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   // --- deposits and withdrawals sections are told apart by tint
   const bg = id => p.$eval(id, e => getComputedStyle(e).backgroundColor);
   ok('deposits, withdrawals and other sections have three different backgrounds', new Set([await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]).size === 3, [await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]);
+  // --- the whole header strip of a section folds it
+  { const col = id => p.$eval(id, e => e.classList.contains('collapsed'));
+    const strip = async id => { await p.locator(id + ' .sechead').first().scrollIntoViewIfNeeded(); const bb = await p.locator(id + ' .sechead').first().boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); };
+    await strip('#sec-in'); ok('a click on the empty part of the header strip collapses the section', await col('#sec-in'));
+    await strip('#sec-in'); ok('a second click on the strip opens it', !(await col('#sec-in')));
+    await strip('#sec-res'); ok('works on a section whose header is only a title', await col('#sec-res')); await strip('#sec-res');
+    const n = (await p.$$('#deps .flow')).length; await p.click('#addDep');
+    ok('a button inside the strip does its own job and does not fold', (await p.$$('#deps .flow')).length === n + 1 && !(await col('#sec-dep')));
+    await p.click('#deps .flow >> nth=' + n + ' >> [data-act=del]');
+    await p.click('#sec-in [data-mv="1"]'); ok('the move arrows do not fold', !(await col('#sec-in'))); await p.click('#sec-in [data-mv="-1"]');
+    ok('no side scroll after the header change', !(await sideScroll(p))); }
   // --- each deposit / withdrawal card folds on its own
   { const before = clean(await T(p, 'rEnd')); const h0 = await p.$eval('#deps .flow', e => e.getBoundingClientRect().height);
     await p.click('#deps .flow >> nth=0 >> .ft');
@@ -138,6 +149,9 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
     ok('no side scroll with a folded card', !(await sideScroll(p)));
     await p.reload(); await p.waitForTimeout(300); ok('the folded card stays folded after reopening', (await p.$$('#deps .flow.min')).length === 1);
     await p.click('#deps .flow >> nth=0 >> .ft'); ok('a second click opens the card', (await p.$$('#deps .flow.min')).length === 0 && await p.isVisible('#deposits-0-value'));
+    await p.check('#deposits-0-limit'); await p.click('#deps .flow >> nth=0 >> .ft');
+    ok('a folded card with a month range shows only its title row', (await p.$eval('#deps .flow', e => e.getBoundingClientRect().height)) < 50 && !(await p.isVisible('#deps .flow >> nth=0 >> .seg')));
+    await p.click('#deps .flow >> nth=0 >> .ft'); await p.uncheck('#deposits-0-limit');
     await p.click('#addWd'); await p.click('#wds .ft'); ok('withdrawal cards fold too', (await p.$$('#wds .flow.min')).length === 1); await p.click('#wds [data-act=del]'); }
   // --- compact layout
   ok('explanations are folded by default', (await p.$$eval('.opt .note', l => l.filter(n => !n.hidden).length)) === 0);
