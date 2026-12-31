@@ -128,6 +128,17 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   // --- deposits and withdrawals sections are told apart by tint
   const bg = id => p.$eval(id, e => getComputedStyle(e).backgroundColor);
   ok('deposits, withdrawals and other sections have three different backgrounds', new Set([await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]).size === 3, [await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]);
+  // --- each deposit / withdrawal card folds on its own
+  { const before = clean(await T(p, 'rEnd')); const h0 = await p.$eval('#deps .flow', e => e.getBoundingClientRect().height);
+    await p.click('#deps .flow >> nth=0 >> .ft');
+    const h1 = await p.$eval('#deps .flow', e => e.getBoundingClientRect().height);
+    ok('a deposit card folds to one short row', h1 < 50 && h1 < h0 / 2, [h0, h1]);
+    ok('the folded card shows its amount and frequency', /14,500/.test(await p.innerText('#deps .flow >> nth=0')) && /חודשית/.test(await p.innerText('#deps .flow >> nth=0')));
+    ok('only that card folds, and the result does not change', (await p.$$('#deps .flow.min')).length === 1 && clean(await T(p, 'rEnd')) === before);
+    ok('no side scroll with a folded card', !(await sideScroll(p)));
+    await p.reload(); await p.waitForTimeout(300); ok('the folded card stays folded after reopening', (await p.$$('#deps .flow.min')).length === 1);
+    await p.click('#deps .flow >> nth=0 >> .ft'); ok('a second click opens the card', (await p.$$('#deps .flow.min')).length === 0 && await p.isVisible('#deposits-0-value'));
+    await p.click('#addWd'); await p.click('#wds .ft'); ok('withdrawal cards fold too', (await p.$$('#wds .flow.min')).length === 1); await p.click('#wds [data-act=del]'); }
   // --- compact layout
   ok('explanations are folded by default', (await p.$$eval('.opt .note', l => l.filter(n => !n.hidden).length)) === 0);
   await p.click('#sec-in button.info >> nth=0'); ok('the i button opens its explanation', (await p.$$eval('.opt .note', l => l.filter(n => !n.hidden).length)) === 1); await p.click('#sec-in button.info >> nth=0');
