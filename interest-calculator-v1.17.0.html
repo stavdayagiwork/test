@@ -1059,6 +1059,14 @@ function start(saved){
     try{ el.setSelectionRange(i, i); }catch(err){}
   }, true);
   document.addEventListener('focusout', function(e){ if (e.target.matches && e.target.matches('[data-money]')) e.target.value = grp(num(e.target.value)); });
+  // A caret before the first digit makes Backspace do nothing, which is annoying on a phone. So: a tap that lands the caret at the very
+  // start of a number moves it to the end, and Backspace at the very start deletes the first digit.
+  var isNumField = function(el){ return !!(el && el.matches && el.matches('input[type=text]:not(.txt):not(#cfgName)')); };
+  var atStart = function(el){ return isNumField(el) && el.value !== '' && el.selectionStart === 0 && el.selectionEnd === 0; };
+  var eatFirst = function(el){ el.value = el.value.slice(1); try{ el.setSelectionRange(0, 0); }catch(err){} el.dispatchEvent(new Event('input', {bubbles:true})); };
+  document.addEventListener('click', function(e){ var el = e.target; if (atStart(el)) el.setSelectionRange(el.value.length, el.value.length); }, true);
+  document.addEventListener('beforeinput', function(e){ if (e.inputType === 'deleteContentBackward' && atStart(e.target)){ e.preventDefault(); eatFirst(e.target); } }, true);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Backspace' && atStart(e.target)){ e.preventDefault(); eatFirst(e.target); } }, true);
   // Delete and Backspace step over a thousands separator instead of getting stuck on it
   document.addEventListener('keydown', function(e){
     var el = e.target; if (!el.matches || !el.matches('[data-money]') || el.selectionStart !== el.selectionEnd) return; var c = el.selectionStart;

@@ -246,6 +246,16 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.fill('#initial', '1234'); await p.locator('#initial').blur(); await p.locator('#initial').focus(); await p.evaluate(() => document.getElementById('initial').setSelectionRange(1, 1));
   await p.keyboard.press('Delete'); ok('Delete steps over the thousands separator', (await p.inputValue('#initial')) === '134', await p.inputValue('#initial'));
   await p.fill('#initial', '\u0661\u0662\u0663\u0664'); ok('Arabic-Indic digits are accepted', (await p.inputValue('#initial')) === '1,234', await p.inputValue('#initial'));
+  // caret at the start of a number
+  await p.fill('#duration', '60'); { const bb = await p.locator('#duration').boundingBox(); await p.mouse.click(bb.x + 6, bb.y + bb.height / 2); }
+  ok('a tap that lands before the number moves the caret to its end', (await p.$eval('#duration', e => e.selectionStart)) === 2);
+  await p.keyboard.press('Backspace'); ok('Backspace then deletes the last digit', (await p.inputValue('#duration')) === '6');
+  await p.fill('#duration', '60'); await p.locator('#duration').focus(); await p.keyboard.press('Home'); await p.keyboard.press('Backspace');
+  ok('Backspace with the caret at the very start deletes the first digit', (await p.inputValue('#duration')) === '0', await p.inputValue('#duration'));
+  await p.fill('#initial', '600000'); await p.locator('#initial').focus(); await p.keyboard.press('Home'); await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace');
+  ok('the same in an amount field with separators', (await p.inputValue('#initial')) === '0,000', await p.inputValue('#initial'));
+  await p.fill('#deposits-0-name', 'abc'); await p.locator('#deposits-0-name').focus(); await p.keyboard.press('Home'); await p.keyboard.press('Backspace'); ok('name fields keep the normal behaviour', (await p.inputValue('#deposits-0-name')) === 'abc');
+  await p.fill('#deposits-0-name', ''); await p.fill('#duration', '35');
   // one definition of "total invested", also with withdrawals larger than the balance
   await p.fill('#initial', '600000'); await p.click('#addWd'); await p.fill('#withdrawals-0-value', '100000'); await p.waitForTimeout(100);
   const tipTxt = clean(await p.innerText('#tip'));
@@ -291,10 +301,12 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.fill('#initial', '111111'); await p.waitForTimeout(1700); await p.fill('#initial', '222222'); await p.waitForTimeout(150); await p.reload(); await p.waitForTimeout(1500);
   ok('account storage: an edit made just before a reload is kept', (await p.inputValue('#initial')) === '222,222', await p.inputValue('#initial'));
   await p.waitForTimeout(1500); ok('account storage: and it reaches the account', /222222/.test(await p.evaluate(k => localStorage.getItem(k), docKey)));
-  // configurations from both sides are merged
-  await p.evaluate(k => { const d = JSON.parse(localStorage.getItem(k)); d.configs = JSON.stringify({ remote: { initial: 9 } }); d.at = Date.now() + 60000; localStorage.setItem(k, JSON.stringify(d)); }, docKey);
-  await p.evaluate(() => localStorage.setItem('compound-calc-configs-v1', JSON.stringify({ localOnly: { initial: 3 } })));
-  await p.reload(); await p.waitForTimeout(1600); const lst = await p.innerText('#cfgList');
+  await p.close();
+  // configurations from both sides are merged (a fresh page, seeded before any script runs, so the check does not depend on timing)
+  p = await open(412, slow(200) + `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('${docKey}', JSON.stringify({ v: 1, at: Date.now() + 60000, state: JSON.stringify({ initial: 5, rate: 10, duration: 35 }), configs: JSON.stringify({ remote: { initial: 9 } }), layout: '{"order":[],"collapsed":{}}', prefs: '{"lang":"he","skin":""}' }));
+    localStorage.setItem('compound-calc-configs-v1', JSON.stringify({ localOnly: { initial: 3 } })); }`);
+  await p.waitForTimeout(900); const lst = await p.innerText('#cfgList');
   ok('account storage: saved configurations from both sides are kept', /remote/.test(lst) && /localOnly/.test(lst), lst);
   await p.close();
   // a failed write is retried
