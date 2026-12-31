@@ -69,6 +69,14 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.click('#zIn'); await p.fill('#duration', '1'); ok('zoom is clamped when the period shrinks', (await badText(p)) === '' && (await p.$$eval('#chart path', l => l.length)) >= 3);
   await p.click('#zReset'); ok('reset zoom', (await T(p, 'zLvl')) === '×1' && (await p.$eval('#zPan', e => e.hidden)));
   await p.click('#reset'); await p.click('[data-cv="y"]');
+  // --- age option
+  ok('age is hidden by default', !/גיל \d/.test(await p.innerText('#tbody')) && !/גיל/.test(await p.textContent('#tip b')));
+  await p.fill('#age', '40'); await p.check('#ageOn');
+  ok('age in the table: end of year 1 is 41, year 35 is 75', /שנה 1 · גיל 41/.test(await p.innerText('#tbody tr:first-child')) && /שנה 35 · גיל 75/.test(await p.innerText('#tbody tr:last-child')));
+  ok('age in the chart readout and on the axis', /שנה 35 · גיל 75/.test(await p.textContent('#tip b')) && (await p.$$eval('#chart text.age', l => l.map(x => x.textContent).join())).startsWith('40,'));
+  await p.click('[data-tv="m"]'); ok('age in the monthly table: month 11 is still 40, month 12 is 41', / 11 · גיל 40/.test(await p.innerText('#tbody tr:nth-child(11)')) && / 12 · גיל 41/.test(await p.innerText('#tbody tr:nth-child(12)')));
+  await p.fill('#age', 'abc'); ok('bad age input keeps the page sane', (await badText(p)) === '');
+  await p.click('#reset');
   // --- range bar
   await p.check('#deposits-0-limit');
   await p.fill('#deposits-0-from', '50'); await p.fill('#deposits-0-to', '10');
