@@ -79,6 +79,17 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   ok('age in the table: end of year 1 is 41, year 35 is 75', /שנה 1 · גיל 41/.test(await p.innerText('#tbody tr:first-child')) && /שנה 35 · גיל 75/.test(await p.innerText('#tbody tr:last-child')));
   ok('age in the chart readout and on the axis', /שנה 35 · גיל 75/.test(await p.textContent('#tip b')) && (await p.$$eval('#chart text.age', l => l.map(x => x.textContent).join())).startsWith('40,'));
   await p.click('[data-tv="m"]'); ok('age in the monthly table: month 11 is still 40, month 12 is 41', / 11 · גיל 40/.test(await p.innerText('#tbody tr:nth-child(11)')) && / 12 · גיל 41/.test(await p.innerText('#tbody tr:nth-child(12)')));
+  await p.click('[data-tv="y"]'); await p.check('#deposits-0-limit'); await p.fill('#deposits-0-from', '61'); await p.fill('#deposits-0-to', '240');
+  const bub = async () => { const g = async sel => { const h = await p.$eval('#deps ' + sel, e => e.hidden ? null : e.textContent + '@' + Math.round(e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2)); return h; }; return [await g('.rb.a'), await g('.rb.b')]; };
+  let bu = await bub();
+  ok('age bubbles on the bar: start of month 61 is 45, end of month 240 is 60', /גיל 45@/.test(bu[0]) && /גיל 60@/.test(bu[1]), bu);
+  const thumbX = (v, max, bb) => bb.x + bb.width - 12 - (v - 1) / (max - 1) * (bb.width - 24);   // right-to-left bar
+  const rb = await p.locator('#deposits-0-fromR').boundingBox();
+  ok('bubbles sit over their handles', Math.abs(+bu[0].split('@')[1] - thumbX(61, 420, rb)) < 3 && Math.abs(+bu[1].split('@')[1] - thumbX(240, 420, rb)) < 3, [bu, thumbX(61, 420, rb), thumbX(240, 420, rb)]);
+  await p.fill('#deposits-0-to', '70'); bu = await bub(); ok('close handles share one bubble', /גיל 45@/.test(bu[0]) && bu[1] === null, bu);
+  await p.fill('#age', '50'); bu = await bub(); ok('bubbles follow a change of age', /גיל 55@/.test(bu[0]), bu);
+  await p.uncheck('#ageOn'); bu = await bub(); ok('bubbles hide when the age option is off', bu[0] === null && bu[1] === null); await p.check('#ageOn');
+  await p.click('#addWd'); await p.check('#withdrawals-0-limit'); ok('withdrawals get bubbles too', (await p.$$eval('#wds .rb:not([hidden])', l => l.length)) >= 1 && !(await sideScroll(p)));
   await p.fill('#age', 'abc'); ok('bad age input keeps the page sane', (await badText(p)) === '');
   await p.click('#reset');
   // --- range bar
