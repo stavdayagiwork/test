@@ -128,6 +128,17 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   // --- deposits and withdrawals sections are told apart by tint
   const bg = id => p.$eval(id, e => getComputedStyle(e).backgroundColor);
   ok('deposits, withdrawals and other sections have three different backgrounds', new Set([await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]).size === 3, [await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]);
+  // --- compact layout
+  ok('explanations are folded by default', (await p.$$eval('.opt .note', l => l.filter(n => !n.hidden).length)) === 0);
+  await p.click('#sec-in button.info >> nth=0'); ok('the i button opens its explanation', (await p.$$eval('.opt .note', l => l.filter(n => !n.hidden).length)) === 1); await p.click('#sec-in button.info >> nth=0');
+  { const vp = p.viewportSize(); await p.setViewportSize({width: 360, height: 800});
+    const cols = await p.$eval('#sec-in .grid', g => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+    ok('two fields per row on a 360px phone', cols === 2, cols);
+    const hIn = await p.$eval('#sec-in', e => e.getBoundingClientRect().height); ok('the inputs section fits in one phone screen', hIn < 520, hIn);
+    await p.setViewportSize({width: 1300, height: 900});
+    const xs = await p.$$eval('main>section', l => [...new Set(l.map(e => Math.round(e.getBoundingClientRect().left)))]);
+    ok('sections sit in two columns on a wide screen', xs.length >= 2, xs); ok('no side scroll on a wide screen', !(await sideScroll(p)));
+    await p.setViewportSize(vp); }
   // --- sections
   await p.click('#sec-in .ttl h2'); ok('a click on the section title collapses it', await p.$eval('#sec-in', e => e.classList.contains('collapsed')));
   await p.click('#sec-in .ttl h2'); ok('a second click on the title opens it again', !(await p.$eval('#sec-in', e => e.classList.contains('collapsed'))));
