@@ -47,6 +47,28 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.fill('#deposits-0-value', ''); await p.type('#deposits-0-value', '1234567.5'); ok('amount fields in rows and decimals', (await p.inputValue('#deposits-0-value')) === '1,234,567.5');
   await p.fill('#rate', '12345'); ok('non-amount fields are not grouped', (await p.inputValue('#rate')) === '12345');
   await p.click('#reset');
+  // --- chart zoom
+  const ticks = () => p.$$eval('#chart text[text-anchor=middle]', l => l.slice(0, -1).map(t => +t.textContent));
+  const yTop = () => p.$$eval('#chart text[text-anchor=end]', l => l[l.length - 1].textContent);
+  const top1 = await yTop(); await p.click('#zIn'); await p.click('#zIn');
+  let tk = await ticks();
+  ok('zoom x4 shows a quarter of the period around the middle', (await T(p, 'zLvl')) === '×4' && tk[0] >= 13 && tk[tk.length - 1] <= 22 && !(await p.$eval('#zPan', e => e.hidden)), tk);
+  ok('y axis rescales to the visible part', (await yTop()) !== top1);
+  await p.$eval('#zPan', e => { e.value = 0; e.dispatchEvent(new Event('input', { bubbles: true })); }); tk = await ticks();
+  ok('panning to the start', tk[0] === 0 && tk[tk.length - 1] <= 9, tk);
+  await p.$eval('#zPan', e => { e.value = 1000; e.dispatchEvent(new Event('input', { bubbles: true })); }); tk = await ticks();
+  ok('panning to the end', tk[tk.length - 1] >= 34 && tk[0] >= 26, tk);
+  const cb = await p.locator('#chart').boundingBox(); await p.mouse.move(cb.x + 70, cb.y + 100);
+  const tt = await p.textContent('#tip b'); ok('readout reads from the visible window', /2[6-9]/.test(tt), tt);
+  const tb1 = await p.locator('#tip').boundingBox(); await p.mouse.move(cb.x + cb.width - 30, cb.y + 60); const tb2 = await p.locator('#tip').boundingBox();
+  ok('readout stays fixed above the chart while the pointer moves', tb1.x === tb2.x && tb1.y === tb2.y && tb1.height === tb2.height && tb2.y + tb2.height <= cb.y + 1, [tb1, tb2, cb.y]);
+  await p.mouse.move(5, 5); ok('readout falls back to the end of the shown range', /35/.test(await p.textContent('#tip b')));
+  for (let k = 0; k < 6; k++) if (!(await p.$eval('#zIn', e => e.disabled))) await p.click('#zIn');
+  ok('zoom stops at a sensible maximum', (await p.$eval('#zIn', e => e.disabled)) && (await badText(p)) === '' && (await p.$$eval('#chart path', l => l.length)) >= 3, await T(p, 'zLvl'));
+  await p.click('[data-cv="m"]'); ok('changing the chart view resets the zoom', (await T(p, 'zLvl')) === '×1');
+  await p.click('#zIn'); await p.fill('#duration', '1'); ok('zoom is clamped when the period shrinks', (await badText(p)) === '' && (await p.$$eval('#chart path', l => l.length)) >= 3);
+  await p.click('#zReset'); ok('reset zoom', (await T(p, 'zLvl')) === '×1' && (await p.$eval('#zPan', e => e.hidden)));
+  await p.click('#reset'); await p.click('[data-cv="y"]');
   // --- range bar
   await p.check('#deposits-0-limit');
   await p.fill('#deposits-0-from', '50'); await p.fill('#deposits-0-to', '10');
