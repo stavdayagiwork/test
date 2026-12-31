@@ -320,6 +320,15 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.fill('#duration', '1'); await p.selectOption('#durUnit', 'm'); ok('a one-month run is titled by its month', /חודש 1/.test(await p.textContent('#tip b')), await p.textContent('#tip b'));
   ok('the collapse-all button is spelled correctly', (await T(p, 'colAll')) === 'כווץ הכל');
   await p.close();
+  // --- the save status never moves anything, at any width, text size or language
+  for (const w of [320, 360, 412, 800, 1300]) {
+    p = await open(w); const snap = () => p.$$eval('header h1, .tools > *, main > section', l => l.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(':'); }).join());
+    let same = true;
+    for (const pre of [null, 'fsUp', 'langBtn']) { if (pre) await p.click('#' + pre);
+      await p.evaluate(() => cloudSet('local')); const base = await snap();
+      for (const st of ['load', 'busy', 'ok', 'err']) { await p.evaluate(x => cloudSet(x), st); if ((await snap()) !== base) same = false; } }
+    ok('save status text does not move the page at ' + w + 'px', same); await p.close();
+  }
   // account storage races
   const slow = (ms, extra) => `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
       get: async () => { await new Promise(r => setTimeout(r, ${ms})); const v = localStorage.getItem('__fake:' + path); return { exists: v !== null, data: () => JSON.parse(v), metadata: { fromCache: false } }; },
