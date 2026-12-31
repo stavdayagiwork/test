@@ -153,6 +153,19 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
     ok('a folded card with a month range shows only its title row', (await p.$eval('#deps .flow', e => e.getBoundingClientRect().height)) < 50 && !(await p.isVisible('#deps .flow >> nth=0 >> .seg')));
     await p.click('#deps .flow >> nth=0 >> .ft'); await p.uncheck('#deposits-0-limit');
     await p.click('#addWd'); await p.click('#wds .ft'); ok('withdrawal cards fold too', (await p.$$('#wds .flow.min')).length === 1); await p.click('#wds [data-act=del]'); }
+  // --- text size
+  { const fsz = () => p.$eval('#initial', e => e.getBoundingClientRect().height); const h100 = await fsz();
+    ok('text size starts at 100%', (await T(p, 'fsLvl')) === '100%');
+    await p.click('#fsUp'); await p.click('#fsUp'); const h130 = await fsz();
+    ok('A+ twice gives 130% and larger fields', (await T(p, 'fsLvl')) === '130%' && h130 > h100 * 1.25, [h100, h130]);
+    ok('no side scroll at 130%', !(await sideScroll(p)));
+    const cb = await p.locator('#chart').boundingBox(); await p.locator('#chart').scrollIntoViewIfNeeded(); const cb2 = await p.locator('#chart').boundingBox();
+    await p.mouse.move(cb2.x + cb2.width - 4, cb2.y + cb2.height / 2); ok('chart pointer still maps to the right point when scaled', /שנה 35/.test(await p.textContent('#tip b')), await p.textContent('#tip b'));
+    await p.mouse.move(cb2.x + cb2.width * 0.55, cb2.y + cb2.height / 2); const mid = +(await p.textContent('#tip b')).replace(/[^\d.]/g, ''); ok('the middle of the scaled chart is a middle year', mid > 12 && mid < 24, mid);
+    await p.reload(); await p.waitForTimeout(300); ok('text size is remembered', (await T(p, 'fsLvl')) === '130%');
+    await p.click('#fsUp'); ok('150% is the top step', (await T(p, 'fsLvl')) === '150%' && await p.isDisabled('#fsUp') && !(await sideScroll(p)));
+    for (let i = 0; i < 4; i++) await p.click('#fsDown'); ok('85% is the bottom step', (await T(p, 'fsLvl')) === '85%' && await p.isDisabled('#fsDown') && !(await sideScroll(p)));
+    await p.click('#fsUp'); ok('back to 100% restores the original size', Math.abs((await fsz()) - h100) < 0.5); }
   // --- compact layout
   ok('explanations are folded by default', (await p.$$eval('.opt .note', l => l.filter(n => !n.hidden).length)) === 0);
   await p.click('#sec-in button.info >> nth=0'); ok('the i button opens its explanation', (await p.$$eval('.opt .note', l => l.filter(n => !n.hidden).length)) === 1); await p.click('#sec-in button.info >> nth=0');
