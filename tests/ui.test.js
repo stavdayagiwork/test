@@ -286,6 +286,40 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
     ok('Excel: a partial last year is labelled', /6/.test(String(sh(2)[3][0])) && sh(2).length === 4, sh(2)[3][0]);
     await p.close();
   }
+  // --- v1.18.0 fixes from the review
+  { const c2 = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true }); const q = await c2.newPage(); q.on('pageerror', e => errors.push(e.message));
+    await q.route('**/xlsx.full.min.js', r => r.abort()); await q.goto('file://' + file); await q.waitForTimeout(300);
+    const tipH = () => q.$eval('#tip', e => Math.round(e.getBoundingClientRect().height)); const h0 = await tipH();
+    await q.locator('#chart').scrollIntoViewIfNeeded(); const cb = await q.locator('#chart').boundingBox(); await q.touchscreen.tap(cb.x + cb.width * 0.5, cb.y + cb.height / 2); await q.waitForTimeout(100);
+    ok('a tapped chart point stays selected after the finger lifts', /נקודה נבחרת/.test(await q.innerText('#tip')) && !/שנה 35/.test(await q.textContent('#tip b')), await q.innerText('#tip'));
+    ok('the readout keeps its height when a point is picked', (await tipH()) === h0, [h0, await tipH()]);
+    await q.click('#zIn'); ok('zooming clears the picked point', !/נקודה נבחרת/.test(await q.innerText('#tip')));
+    await q.click('[data-tv="m"]'); const box = await q.locator('#sec-tb .tbl').boundingBox();
+    ok('the monthly table scrolls inside its own box', box.height <= 740 * 0.7 + 2 && (await q.evaluate(() => document.documentElement.scrollHeight)) < 6000, box.height);
+    await q.$eval('#sec-tb .tbl', e => { e.scrollTop = 4000; }); await q.waitForTimeout(100);
+    const thTop = await q.$eval('#sec-tb th:nth-child(2)', e => e.getBoundingClientRect().top), boxTop = (await q.locator('#sec-tb .tbl').boundingBox()).y;
+    ok('the table header stays in view while scrolling', Math.abs(thTop - boxTop) < 3, [thTop, boxTop]);
+    await q.$eval('#sec-tb .tbl', e => { e.scrollLeft = document.dir === 'rtl' ? -300 : 300; }); await q.waitForTimeout(100);
+    const cell = await q.locator('#tbody tr:nth-child(200) td:nth-child(2)').boundingBox(), bx2 = await q.locator('#sec-tb .tbl').boundingBox();
+    ok('the period column stays visible when scrolling sideways', cell.x >= bx2.x - 1 && cell.x + cell.width <= bx2.x + bx2.width + 1, [cell, bx2]);
+    await q.click('[data-tv="y"]'); await q.locator('#tbody tr.yr >> nth=0').scrollIntoViewIfNeeded(); await q.click('#tbody tr.yr >> nth=0 >> .togb'); const cu = await q.locator('.cumIn').boundingBox(), bx3 = await q.locator('#sec-tb .tbl').boundingBox();
+    ok('the cumulative line of an opened year fits the visible width', cu.width <= bx3.width + 1 && cu.x >= bx3.x - 1, [cu.width, bx3.width]);
+    const sizes = await q.$$eval('.ttl button', l => l.map(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }).filter(v => v > 0));
+    ok('header buttons are at least 34px', sizes.every(v => v >= 33.5), Math.min(...sizes));
+    await q.fill('#deposits-0-name', 'שם ארוך מאוד מאוד מאוד מאוד של הפקדה חודשית'); await q.click('#deps .ft >> nth=0');
+    ok('a folded card with a long name still shows the amount', await q.$eval('#deps .flow .fa', e => { const r = e.getBoundingClientRect(), pr = e.closest('.ft').getBoundingClientRect(); return r.width > 60 && r.left >= pr.left - 1 && r.right <= pr.right + 1; }));
+    ok('no side scroll on the phone after all that', !(await q.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)));
+    await c2.close(); }
+  p = await open(1100);
+  await p.locator('#tbody tr.yr >> nth=0 >> .togb').focus(); await p.keyboard.press('Enter');
+  ok('a year row opens from the keyboard and keeps focus', (await p.$$('#tbody tr.sub')).length === 12 && await p.evaluate(() => document.activeElement.classList.contains('togb')));
+  await p.locator('#deposits-0-limit').focus(); await p.keyboard.press('Space'); ok('focus stays on the range checkbox after ticking it', await p.evaluate(() => document.activeElement.id === 'deposits-0-limit') && await p.isChecked('#deposits-0-limit'));
+  await p.locator('#deps [data-res=y] >> nth=0').focus(); await p.keyboard.press('Enter'); ok('focus stays on the years/months switch', await p.evaluate(() => document.activeElement.dataset.res === 'y'));
+  { const bb = await p.locator('#sec-ch .seg').first().boundingBox(); const col0 = await p.$eval('#sec-ch', e => e.classList.contains('collapsed')); await p.mouse.click(bb.x + bb.width / 2, bb.y + 1);
+    ok('a click on the edge of the view switch does not fold the section', (await p.$eval('#sec-ch', e => e.classList.contains('collapsed'))) === col0); }
+  await p.fill('#duration', '1'); await p.selectOption('#durUnit', 'm'); ok('a one-month run is titled by its month', /חודש 1/.test(await p.textContent('#tip b')), await p.textContent('#tip b'));
+  ok('the collapse-all button is spelled correctly', (await T(p, 'colAll')) === 'כווץ הכל');
+  await p.close();
   // account storage races
   const slow = (ms, extra) => `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
       get: async () => { await new Promise(r => setTimeout(r, ${ms})); const v = localStorage.getItem('__fake:' + path); return { exists: v !== null, data: () => JSON.parse(v), metadata: { fromCache: false } }; },
