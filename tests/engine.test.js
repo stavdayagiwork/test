@@ -82,6 +82,20 @@ near('linearity of sources', S({initial:1000, duration:20, deposits:[dep({value:
 // 8. tax and inflation
 const T = (o, opt) => { const p = base(o); return E.afterTax(E.simulate(p, 2026), p, Object.assign({taxOn:false, taxRate:25, inflOn:false, inflRate:2}, opt)); };
 r = T({initial:1000}, {});
+// --- v1.17.0: a limited flow runs its cycle from the first month of its range
+ok('annual deposit limited to months 2..12 fires once, in month 2', S({duration:3, deposits:[dep({freq:'12', limit:true, from:2, to:12})]}).totDep === 100 && S({duration:3, deposits:[dep({freq:'12', limit:true, from:2, to:12})]}).rows[1].dep === 100);
+ok('annual end-of-period deposit limited to 13..23 gives none (the period is 12 months long)', S({duration:3, deposits:[dep({freq:'12', timing:'end', limit:true, from:13, to:23})]}).totDep === 0);
+ok('annual end-of-period deposit limited to 13..24 fires in month 24', S({duration:3, deposits:[dep({freq:'12', timing:'end', limit:true, from:13, to:24})]}).rows[23].dep === 100);
+{ const q = S({duration:3, deposits:[dep({freq:'3', limit:true, from:2, to:13})]}); ok('quarterly from month 2 fires in months 2, 5, 8, 11', q.totDep === 400 && [2, 5, 8, 11].every(m => q.rows[m - 1].dep === 100), q.totDep); }
+ok('whole-year ranges are unchanged by the anchoring', S({duration:5, deposits:[dep({freq:'12', limit:true, from:13, to:36})]}).totDep === 200);
+// --- a per-day rate is used as entered in a leap year
+{ const q = S({initial:1000, rate:0.03, ratePeriod:'daily', compFreq:'daily', yearType:'leap', duration:1, deposits:[]}, 2028); near('daily rate in a 366-day year', q.end, 1000 * Math.pow(1.0003, 366), 1e-9); }
+// --- tax: flows at the beginning of the month come before that month's indexation
+{ const o = {taxOn:true, taxRate:25, inflOn:true, inflRate:2};
+  const a1 = T({initial:1000, rate:10, duration:10, deposits:[]}, o), b1 = T({initial:0, rate:10, duration:10, deposits:[dep({value:1000, limit:true, from:1, to:1})]}, o);
+  near('a deposit at the beginning of month 1 is taxed like the same initial sum', b1.taxEnd, a1.taxEnd, 1e-9);
+  const c1 = T({initial:1000, rate:12, compFreq:'1', duration:1, deposits:[], withdrawals:[dep({value:500, limit:true, from:1, to:1})]}, {taxOn:true, taxRate:25, inflOn:false, inflRate:0});
+  ok('a withdrawal at the very start, before any gain, is not taxed', c1.taxPaid === 0, c1.taxPaid); }
 ok('tax off, inflation off: net = real = end', r.net === r.end && r.real === r.end && r.taxEnd === 0);
 r = T({initial:1000, deposits:[dep({})]}, {taxOn:true});
 near('nominal tax = 25% of gain', r.taxEnd, 0.25 * (r.end - r.invested));

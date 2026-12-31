@@ -237,6 +237,72 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.fill('#initial', '5000'); ok('account storage: a failing store falls back to the browser and the page keeps working', /בדפדפן/.test(await T(p, 'syncMsg')) && clean(await T(p, 'rEnd')).startsWith('₪'));
   await p.close();
 
+  // --- v1.17.0 fixes found by the review
+  p = await open();
+  ok('tax and real-value tiles are hidden while the options are off', !(await p.isVisible('#tTax')) && !(await p.isVisible('#tNet')) && !(await p.isVisible('#tReal')));
+  await p.check('#taxOn'); ok('tax tiles appear with the option', await p.isVisible('#tTax') && await p.isVisible('#tNet') && !(await p.isVisible('#tReal'))); await p.uncheck('#taxOn');
+  await p.fill('#rate', '2,5'); ok('a decimal comma in the rate is read as 2.5', (await T(p, 'rEff')) === '2.500%', await T(p, 'rEff'));
+  await p.fill('#rate', '10'); await p.fill('#taxRate', '900'); await p.locator('#taxRate').blur(); ok('a clamped value is written back to the field', (await p.inputValue('#taxRate')) === '100'); await p.fill('#taxRate', '25');
+  await p.fill('#initial', '1234'); await p.locator('#initial').blur(); await p.locator('#initial').focus(); await p.evaluate(() => document.getElementById('initial').setSelectionRange(1, 1));
+  await p.keyboard.press('Delete'); ok('Delete steps over the thousands separator', (await p.inputValue('#initial')) === '134', await p.inputValue('#initial'));
+  await p.fill('#initial', '\u0661\u0662\u0663\u0664'); ok('Arabic-Indic digits are accepted', (await p.inputValue('#initial')) === '1,234', await p.inputValue('#initial'));
+  // one definition of "total invested", also with withdrawals larger than the balance
+  await p.fill('#initial', '600000'); await p.click('#addWd'); await p.fill('#withdrawals-0-value', '100000'); await p.waitForTimeout(100);
+  const tipTxt = clean(await p.innerText('#tip'));
+  ok('chart readout: total invested equals the results tile and is not negative', tipTxt.includes(clean(await T(p, 'rInv'))) && !/-/.test(tipTxt.replace(/ - /g, ' ')), tipTxt);
+  ok('source table total uses the same invested figure', clean(await p.innerText('#srcBody tr:last-child')).includes(clean(await T(p, 'rInv'))));
+  // undo for remove and for reset; reset leaves the folding alone
+  await p.click('#wds [data-act=del]'); ok('removing a card offers undo', await p.isVisible('#undo') && (await p.$$('#wds .flow')).length === 0);
+  await p.click('#undoBtn'); ok('undo brings the card back with its amount', (await p.$$('#wds .flow')).length === 1 && (await p.inputValue('#withdrawals-0-value')) === '100,000' && !(await p.isVisible('#undo')));
+  await p.click('#sec-wd .ttl h2'); await p.fill('#initial', '5'); await p.click('#reset');
+  ok('reset restores the defaults and keeps the folding', clean(await T(p, 'rEnd')) === '₪90,573,315' && await p.$eval('#sec-wd', e => e.classList.contains('collapsed')));
+  await p.click('#sec-wd .ttl h2'); ok('one click opens the folded section after a reset', !(await p.$eval('#sec-wd', e => e.classList.contains('collapsed'))));
+  await p.click('#undoBtn'); ok('undo after reset restores the inputs', (await p.inputValue('#initial')) === '5' && (await p.$$('#wds .flow')).length === 1);
+  // range number fields show what is stored
+  await p.click('#reset'); await p.check('#deposits-0-limit'); await p.fill('#deposits-0-to', '10'); await p.fill('#deposits-0-from', '50');
+  ok('an inverted range keeps the typed end value in its field', (await p.inputValue('#deposits-0-to')) === '10' && /ריק/.test(await p.innerText('#deps .flow >> nth=0')));
+  await p.fill('#deposits-0-from', '1'); await p.fill('#deposits-0-to', '999'); await p.locator('#deposits-0-to').blur(); ok('an end past the period is shown as the last month after leaving the field', (await p.inputValue('#deposits-0-to')) === '420', await p.inputValue('#deposits-0-to'));
+  // configurations: reserved names
+  await p.fill('#cfgName', '__proto__'); await p.click('#cfgSave'); ok('a reserved configuration name is refused with a message', /אינו זמין/.test(await T(p, 'cfgMsg')));
+  await p.fill('#cfgName', 'toString'); await p.click('#cfgSave'); ok('an ordinary-looking name is saved as new', /נשמר/.test(await T(p, 'cfgMsg')), await T(p, 'cfgMsg'));
+  await p.close();
+  if (xlsxLib) {
+    p = await open(); const X = require(path.resolve(xlsxLib)); const os = require('os');
+    const grab = async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.click('#xlsx')]); const out = path.join(os.tmpdir(), 'calc-test2.xlsx'); await d.saveAs(out); const wb = X.read(fs.readFileSync(out)); return n => X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[n]], { header: 1 }); };
+    let sh = await grab(); ok('Excel: no tax or real-value columns while the options are off', sh(2)[0].length === 9, sh(2)[0].length);
+    ok('Excel: the source sheet ends with a total row', sh(1)[sh(1).length - 1][3] === 9630000, sh(1)[sh(1).length - 1]);
+    await p.check('#taxOn'); await p.check('#inflOn'); await p.fill('#duration', '2.5'); sh = await grab();
+    ok('Excel: tax and real-value columns with the options on', sh(2)[0].length === 12, sh(2)[0].length);
+    ok('Excel: a partial last year is labelled', /6/.test(String(sh(2)[3][0])) && sh(2).length === 4, sh(2)[3][0]);
+    await p.close();
+  }
+  // account storage races
+  const slow = (ms, extra) => `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
+      get: async () => { await new Promise(r => setTimeout(r, ${ms})); const v = localStorage.getItem('__fake:' + path); return { exists: v !== null, data: () => JSON.parse(v), metadata: { fromCache: false } }; },
+      set: async d => { window.__sets = (window.__sets || 0) + 1; ${extra || ''} localStorage.setItem('__fake:' + path, JSON.stringify(d)); } }) } : null };`;
+  const docKey = '__fake:data/users/u1/calc';
+  const seed = `localStorage.setItem('${docKey}', JSON.stringify({ v: 1, at: 1000, state: JSON.stringify({ initial: 777777, rate: 10, duration: 35 }), configs: JSON.stringify({ important: { initial: 42 } }), layout: '{"order":[],"collapsed":{}}', prefs: '{"lang":"he","skin":""}' }));`;
+  p = await open(412, slow(900) + `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); ${seed} }`);
+  ok('account storage: shows loading while the stored data are on their way', /טוען/.test(await T(p, 'syncMsg')));
+  await p.click('[data-tv="m"]'); await p.click('#sec-wd .ttl h2'); await p.waitForTimeout(2600);
+  ok('account storage: a click during loading does not wipe the stored data', (await p.inputValue('#initial')) === '777,777' && /important/.test(await p.innerText('#cfgList')));
+  ok('account storage: the stored document still holds the data', /777777/.test(await p.evaluate(k => localStorage.getItem(k), docKey)) && /important/.test(await p.evaluate(k => localStorage.getItem(k), docKey)));
+  // a newer local edit survives a quick reload
+  await p.fill('#initial', '111111'); await p.waitForTimeout(1700); await p.fill('#initial', '222222'); await p.waitForTimeout(150); await p.reload(); await p.waitForTimeout(1500);
+  ok('account storage: an edit made just before a reload is kept', (await p.inputValue('#initial')) === '222,222', await p.inputValue('#initial'));
+  await p.waitForTimeout(1500); ok('account storage: and it reaches the account', /222222/.test(await p.evaluate(k => localStorage.getItem(k), docKey)));
+  // configurations from both sides are merged
+  await p.evaluate(k => { const d = JSON.parse(localStorage.getItem(k)); d.configs = JSON.stringify({ remote: { initial: 9 } }); d.at = Date.now() + 60000; localStorage.setItem(k, JSON.stringify(d)); }, docKey);
+  await p.evaluate(() => localStorage.setItem('compound-calc-configs-v1', JSON.stringify({ localOnly: { initial: 3 } })));
+  await p.reload(); await p.waitForTimeout(1600); const lst = await p.innerText('#cfgList');
+  ok('account storage: saved configurations from both sides are kept', /remote/.test(lst) && /localOnly/.test(lst), lst);
+  await p.close();
+  // a failed write is retried
+  p = await open(412, slow(0, `if (window.__sets === 1) throw new Error('offline');`)); await p.waitForTimeout(200);
+  await p.fill('#initial', '4321'); await p.waitForTimeout(1600); ok('account storage: a failed write is reported', /נכשלה/.test(await T(p, 'syncMsg')), await T(p, 'syncMsg'));
+  await p.waitForTimeout(3400); ok('account storage: and retried without another edit', (await p.evaluate(() => window.__sets)) === 2 && /נשמר בחשבון/.test(await T(p, 'syncMsg')), await T(p, 'syncMsg'));
+  await p.close();
+
   ok('no script errors during the whole run', errors.length === 0, errors.slice(0, 5));
   await b.close(); console.log('ui: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('TEST CRASH', e.message.split('\n')[0]); process.exit(1); });
