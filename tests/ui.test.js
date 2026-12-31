@@ -56,6 +56,8 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.fill('#duration', '40');
   ok('a full-period range follows a longer duration', clean(await T(p, 'rDep')) === '₪' + (21500 * 480).toLocaleString('en-US'), await T(p, 'rDep'));
   await p.fill('#duration', '10'); ok('range bar max follows a shorter duration', (await p.getAttribute('#deposits-0-toR', 'max')) === '120' && (await badText(p)) === '');
+  ok('bar ends are labelled, start on the side of the first month', /1$/.test(await p.textContent('.rs')) && /120$/.test(await p.textContent('.re'))
+    && await p.evaluate(() => { const f = document.querySelector('#deposits-0-fromR'); f.value = 1; const r = document.querySelector('.rs').getBoundingClientRect(), e = document.querySelector('.re').getBoundingClientRect(); return document.documentElement.dir === 'rtl' ? r.left > e.left : r.left < e.left; }));
   await p.click('#deps [data-res="y"]'); ok('year resolution: bar max in years', (await p.getAttribute('#deposits-0-toR', 'max')) === '10');
   await p.fill('#deposits-0-to', '99'); ok('typed year beyond the end is clamped', clean(await T(p, 'rDep')) === '₪' + (21500 * 120).toLocaleString('en-US'));
   await p.click('#reset');
