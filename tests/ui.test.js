@@ -1,0 +1,111 @@
+// Browser tests for the calculator page. Usage: node tests/ui.test.js <path-to-html> [path-to-xlsx.full.min.js]
+// Needs Playwright. The Excel library is served from the optional local copy; without it the Excel checks are skipped.
+const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
+const file = path.resolve(process.argv[2]); const xlsxLib = process.argv[3];
+let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : JSON.stringify(info)); } };
+(async () => {
+  const b = await chromium.launch(); const errors = [];
+  const open = async (w, init) => {
+    const ctx = await b.newContext({ viewport: { width: w || 412, height: 900 }, acceptDownloads: true });
+    if (init) await ctx.addInitScript(init);
+    const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
+    await p.route('**/xlsx.full.min.js', r => xlsxLib ? r.fulfill({ body: fs.readFileSync(xlsxLib), contentType: 'text/javascript' }) : r.abort());
+    await p.goto('file://' + file); await p.waitForTimeout(300); return p;
+  };
+  const T = (p, id) => p.textContent('#' + id); const clean = s => s.replace(/[\u2066\u2069]/g, '');
+  // every visible number on the page must be a real number
+  const badText = p => p.evaluate(() => { const t = document.querySelector('main').innerText; const m = t.match(/NaN|undefined|Infinity|∞|null|\[object/g); return m ? m.join(',') : ''; });
+  const sideScroll = p => p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+
+  let p = await open();
+  ok('default result matches the original app', clean(await T(p, 'rEnd')) === '₪90,573,315');
+  ok('no sideways page scroll at 412px', !(await sideScroll(p)));
+
+  // --- hostile and extreme inputs
+  const cases = [['initial', ''], ['initial', 'abc'], ['initial', '-500'], ['initial', '1e9'], ['initial', '999999999999999999'], ['rate', ''], ['rate', '0'], ['rate', '-3'], ['rate', '5000'], ['rate', '1,5'],
+    ['duration', ''], ['duration', '0'], ['duration', '0.4'], ['duration', '-2'], ['duration', '5000'], ['duration', '35'], ['taxRate', '900'], ['inflRate', '-4'], ['inflRate', 'x']];
+  await p.check('#taxOn'); await p.check('#inflOn'); await p.check('#incomeMode');
+  for (const [id, v] of cases) { await p.fill('#' + id, v); const bt = await badText(p); ok('input ' + id + '=' + JSON.stringify(v) + ' keeps the page sane', bt === '', bt); }
+  for (const cf of ['1', '12', '6', '3', '2', 'daily']) for (const yt of ['360', '365', 'leap']) for (const rp of ['annual', 'weekly', 'daily']) {
+    await p.selectOption('#compFreq', cf); await p.selectOption('#yearType', yt); await p.selectOption('#ratePeriod', rp);
+    await p.fill('#rate', rp === 'annual' ? '10' : '0.05'); const bt = await badText(p); if (bt) ok('combo ' + [cf, yt, rp], false, bt);
+  }
+  pass++;
+  await p.selectOption('#ratePeriod', 'annual'); await p.selectOption('#compFreq', '1'); await p.fill('#rate', '5000'); await p.fill('#duration', '100');
+  ok('astronomic results stay inside the page', !(await sideScroll(p)) && (await badText(p)) === '', clean(await T(p, 'rEnd')));
+  await p.selectOption('#durUnit', 'm'); await p.fill('#duration', '7'); ok('duration in months, short', (await badText(p)) === '');
+  for (const v of ['m', 'y']) { await p.click('[data-cv="' + v + '"]'); await p.click('[data-tv="' + v + '"]'); ok('view ' + v + ' with 7 months', (await badText(p)) === ''); }
+  await p.fill('#duration', '0'); ok('zero duration: chart and table survive', (await badText(p)) === '' && (await p.$$eval('#chart path', l => l.length)) > 0);
+  await p.click('#reset'); ok('reset restores the default result', clean(await T(p, 'rEnd')) === '₪90,573,315');
+
+  // --- range bar
+  await p.check('#deposits-0-limit');
+  await p.fill('#deposits-0-from', '50'); await p.fill('#deposits-0-to', '10');
+  const dur = await p.textContent('.rdur'), endInv = clean(await T(p, 'rDep'));
+  ok('inverted range: no deposits counted and the caption does not claim a period', endInv === '₪2,940,000' && !/1 |חודש אחד/.test(dur.replace(/.*:/, '')), { dur, endInv });
+  await p.fill('#deposits-0-from', '1'); await p.fill('#deposits-0-to', '420');
+  await p.fill('#duration', '40');
+  ok('a full-period range follows a longer duration', clean(await T(p, 'rDep')) === '₪' + (21500 * 480).toLocaleString('en-US'), await T(p, 'rDep'));
+  await p.fill('#duration', '10'); ok('range bar max follows a shorter duration', (await p.getAttribute('#deposits-0-toR', 'max')) === '120' && (await badText(p)) === '');
+  await p.click('#deps [data-res="y"]'); ok('year resolution: bar max in years', (await p.getAttribute('#deposits-0-toR', 'max')) === '10');
+  await p.fill('#deposits-0-to', '99'); ok('typed year beyond the end is clamped', clean(await T(p, 'rDep')) === '₪' + (21500 * 120).toLocaleString('en-US'));
+  await p.click('#reset');
+
+  // --- flows: add, remove, names with markup, withdrawals bigger than the balance
+  await p.click('#addDep'); await p.fill('#deposits-2-name', '<img src=x onerror=window.__xss=1>"\'&');
+  await p.click('#addWd'); await p.fill('#withdrawals-0-name', '</td><script>window.__xss=1</script>'); await p.fill('#withdrawals-0-value', '99999999999');
+  await p.click('#langBtn'); await p.click('#langBtn');
+  ok('names with markup are shown as text, not run', !(await p.evaluate(() => window.__xss)) && (await p.inputValue('#deposits-2-name')).startsWith('<img'));
+  ok('oversized withdrawal is clipped and warned', !(await p.$eval('#warn', e => e.hidden)) && (await badText(p)) === '');
+  for (let k = 0; k < 3; k++) await p.click('#deps [data-act="del"]');
+  ok('all deposits removed: page still sane', (await p.$$eval('#deps .flow', l => l.length)) === 0 && (await badText(p)) === '');
+  await p.click('#reset');
+
+  // --- language round trip and layout at phone widths
+  await p.click('tr.yr'); await p.click('#langBtn');
+  const heLeft = await p.evaluate(() => { const o = []; const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = tw.nextNode())) if (/[א-ת]/.test(n.nodeValue) && n.parentElement.tagName !== 'SCRIPT' && n.parentElement.id !== 'langBtn') o.push(n.nodeValue.trim()); return o; });
+  ok('English mode leaves no Hebrew text', heLeft.length === 0, heLeft);
+  ok('English mode: left to right', (await p.getAttribute('html', 'dir')) === 'ltr' && !(await sideScroll(p)));
+  await p.click('#langBtn'); ok('back to Hebrew, same result', clean(await T(p, 'rEnd')) === '₪90,573,315' && (await T(p, 'h-in')) === 'נתונים');
+  for (const w of [320, 360]) { const q = await open(w); await q.check('#taxOn'); await q.check('#inflOn'); await q.check('#incomeMode'); await q.check('#deposits-0-limit'); ok('no sideways page scroll at ' + w + 'px', !(await sideScroll(q))); await q.close(); }
+
+  // --- sections
+  await p.click('#colAll');
+  ok('collapse all: every header still visible', await p.$$eval('main>section', l => l.every(s => s.querySelector('h2').offsetHeight > 0 && s.offsetHeight < 90)));
+  await p.click('#expAll'); ok('expand all', (await p.$$eval('section.collapsed', l => l.length)) === 0 && (await p.$eval('#chart', e => e.clientWidth)) > 200);
+  const before = await p.$$eval('main>section', l => l.map(s => s.id).join());
+  await p.click('#sec-tb [data-mv="-1"]'); await p.click('#sec-tb [data-mv="1"]');
+  ok('move up then down returns to the same order', before === await p.$$eval('main>section', l => l.map(s => s.id).join()));
+
+  // --- saved configurations and broken stored data
+  await p.fill('#initial', '123456'); await p.fill('#cfgName', 'A'); await p.click('#cfgSave'); await p.click('#reset');
+  await p.selectOption('#cfgList', 'A'); await p.click('#cfgLoad'); ok('saved configuration loads back', (await p.inputValue('#initial')) === '123,456');
+  const bad = path.join(require('os').tmpdir(), 'bad-cfg.json');
+  for (const [n, body] of [['not json', '{oops'], ['wrong shape', '{"configs":5}'], ['empty', '{"configs":{}}'], ['array', '[1,2]']]) {
+    fs.writeFileSync(bad, body); await p.setInputFiles('#cfgImport', bad); await p.waitForTimeout(150);
+    ok('import rejects ' + n, /תקין|valid/.test(await T(p, 'cfgMsg')), await T(p, 'cfgMsg'));
+  }
+  fs.writeFileSync(bad, JSON.stringify({ configs: { evil: { initial: 'x', rate: {}, duration: 1e9, deposits: [null, { value: -5, freq: '7', from: 'a' }, 'str'], withdrawals: 'no', compFreq: 'weird' }, '__proto__': { initial: 1 } } }));
+  await p.setInputFiles('#cfgImport', bad); await p.waitForTimeout(150); await p.selectOption('#cfgList', 'evil'); await p.click('#cfgLoad');
+  ok('a damaged configuration is repaired on load', (await badText(p)) === '' && errors.length === 0, errors);
+  await p.close();
+  for (const [n, v] of [['garbage', '"{{{"'], ['wrong types', JSON.stringify(JSON.stringify({ initial: 'q', deposits: 5, withdrawals: null, duration: 'z', compFreq: 9 }))], ['old version without new fields', JSON.stringify(JSON.stringify({ initial: 1000, rate: 5, duration: 2, durUnit: 'y', deposits: [{ freq: '1', timing: 'begin', value: 100 }] }))]]) {
+    const q = await open(412, 'try{localStorage.setItem("compound-calc-state-v1",' + v + ');localStorage.setItem("compound-calc-layout-v1","[[");localStorage.setItem("compound-calc-prefs-v1","7")}catch(e){}');
+    ok('stored state: ' + n + ' does not break the page', (await badText(q)) === '' && (await q.$$eval('#chart path', l => l.length)) > 0, await q.$eval('main', m => m.innerText.slice(0, 80)));
+    await q.close();
+  }
+
+  // --- Excel
+  if (xlsxLib) {
+    p = await open(); await p.check('#taxOn'); await p.click('#addWd');
+    const [d] = await Promise.all([p.waitForEvent('download'), p.click('#xlsx')]); const out = path.join(require('os').tmpdir(), 'calc-test.xlsx'); await d.saveAs(out);
+    const X = require(path.resolve(xlsxLib)); const wb = X.read(fs.readFileSync(out));
+    ok('Excel: four sheets', wb.SheetNames.length === 4, wb.SheetNames);
+    const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[2]], { header: 1 });
+    ok('Excel: one row per year and numeric cells', rows.length === 36 && typeof rows[35][5] === 'number' && rows.every(r => r.every(c => c === c)));
+    await p.close();
+  } else console.log('Excel checks skipped (no local library given)');
+
+  ok('no script errors during the whole run', errors.length === 0, errors.slice(0, 5));
+  await b.close(); console.log('ui: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('TEST CRASH', e.message.split('\n')[0]); process.exit(1); });
