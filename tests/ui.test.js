@@ -328,7 +328,10 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   const seed = `localStorage.setItem('${docKey}', JSON.stringify({ v: 1, at: 1000, state: JSON.stringify({ initial: 777777, rate: 10, duration: 35 }), configs: JSON.stringify({ important: { initial: 42 } }), layout: '{"order":[],"collapsed":{}}', prefs: '{"lang":"he","skin":""}' }));`;
   p = await open(412, slow(900) + `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); ${seed} }`);
   ok('account storage: shows loading while the stored data are on their way', /טוען/.test(await T(p, 'syncMsg')));
+  const barPos = () => p.$$eval('.tools > *:not(#syncMsg), #sec-in', l => l.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ':' + Math.round(r.top + scrollY); }).join());
+  const posLoading = await barPos();
   await p.click('[data-tv="m"]'); await p.click('#sec-wd .ttl h2'); await p.waitForTimeout(2600);
+  ok('the toolbar and the sections do not move when the save status text changes', !/טוען/.test(await T(p, 'syncMsg')) && (await barPos()) === posLoading);
   ok('account storage: a click during loading does not wipe the stored data', (await p.inputValue('#initial')) === '777,777' && /important/.test(await p.innerText('#cfgList')));
   ok('account storage: the stored document still holds the data', /777777/.test(await p.evaluate(k => localStorage.getItem(k), docKey)) && /important/.test(await p.evaluate(k => localStorage.getItem(k), docKey)));
   // a newer local edit survives a quick reload
