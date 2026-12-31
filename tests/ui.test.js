@@ -125,6 +125,9 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.click('#langBtn'); ok('back to Hebrew, same result', clean(await T(p, 'rEnd')) === '₪90,573,315' && (await T(p, 'h-in')) === 'נתונים');
   for (const w of [320, 360]) { const q = await open(w); await q.check('#taxOn'); await q.check('#inflOn'); await q.check('#incomeMode'); await q.check('#deposits-0-limit'); ok('no sideways page scroll at ' + w + 'px', !(await sideScroll(q))); await q.close(); }
 
+  // --- deposits and withdrawals sections are told apart by tint
+  const bg = id => p.$eval(id, e => getComputedStyle(e).backgroundColor);
+  ok('deposits, withdrawals and other sections have three different backgrounds', new Set([await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]).size === 3, [await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]);
   // --- sections
   await p.click('#colAll');
   ok('collapse all: every header still visible', await p.$$eval('main>section', l => l.every(s => s.querySelector('h2').offsetHeight > 0 && s.offsetHeight < 90)));
