@@ -69,6 +69,10 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.click('#zIn'); await p.fill('#duration', '1'); ok('zoom is clamped when the period shrinks', (await badText(p)) === '' && (await p.$$eval('#chart path', l => l.length)) >= 3);
   await p.click('#zReset'); ok('reset zoom', (await T(p, 'zLvl')) === '×1' && (await p.$eval('#zPan', e => e.hidden)));
   await p.click('#reset'); await p.click('[data-cv="y"]');
+  // --- readout: each label sits exactly above its amount
+  const edges = () => p.$$eval('#tip .rd-c', l => l.map(c => { const k = c.querySelector('.k').getBoundingClientRect(), v = c.querySelector('.num').getBoundingClientRect(); return document.documentElement.dir === 'rtl' ? Math.abs(k.right - v.right) : Math.abs(k.left - v.left); }));
+  ok('readout labels line up with their amounts (Hebrew)', (await edges()).every(d => d < 1), await edges());
+  await p.click('#langBtn'); ok('readout labels line up with their amounts (English)', (await edges()).every(d => d < 1), await edges()); await p.click('#langBtn');
   // --- age option
   ok('age is hidden by default', !/גיל \d/.test(await p.innerText('#tbody')) && !/גיל/.test(await p.textContent('#tip b')));
   await p.fill('#age', '40'); await p.check('#ageOn');
