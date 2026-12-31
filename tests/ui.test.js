@@ -129,6 +129,8 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   const bg = id => p.$eval(id, e => getComputedStyle(e).backgroundColor);
   ok('deposits, withdrawals and other sections have three different backgrounds', new Set([await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]).size === 3, [await bg('#sec-dep'), await bg('#sec-wd'), await bg('#sec-in')]);
   // --- sections
+  await p.click('#sec-in .ttl h2'); ok('a click on the section title collapses it', await p.$eval('#sec-in', e => e.classList.contains('collapsed')));
+  await p.click('#sec-in .ttl h2'); ok('a second click on the title opens it again', !(await p.$eval('#sec-in', e => e.classList.contains('collapsed'))));
   await p.click('#colAll');
   ok('collapse all: every header still visible', await p.$$eval('main>section', l => l.every(s => s.querySelector('h2').offsetHeight > 0 && s.offsetHeight < 90)));
   await p.click('#expAll'); ok('expand all', (await p.$$eval('section.collapsed', l => l.length)) === 0 && (await p.$eval('#chart', e => e.clientWidth)) > 200);
