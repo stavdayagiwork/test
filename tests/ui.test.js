@@ -337,6 +337,34 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.reload(); await p.waitForTimeout(300);
   ok('an older saved range that is not whole years stays in months', (await p.getAttribute('#deps [data-res=m] >> nth=0', 'aria-pressed')) === 'true' && (await p.inputValue('#deposits-0-from')) === '3');
   await p.close();
+  // --- API
+  p = await open(1100); const C = (f, ...a) => p.evaluate(([f, a]) => { try { return { v: calc.run({ cmd: f, args: a }) }; } catch (e) { return { err: e.message }; } }, [f, a]);
+  ok('api: the section starts folded and the version matches', await p.$eval('#sec-api', e => e.classList.contains('collapsed')) && (await C('version')).v === await T(p, 'verTop'));
+  ok('api: result() equals the screen', Math.round((await C('result')).v.final) === 90573315);
+  { const r = await C('simulate', { rate: 5 }); ok('api: simulate does not touch the screen', r.v.summary.final < 40e6 && (await p.inputValue('#rate')) === '10' && /90,573,315/.test(await T(p, 'rEnd')), r.v && r.v.summary.final); }
+  await C('set', { rate: 7, duration: 20 }); ok('api: set changes the inputs and the result', (await p.inputValue('#rate')) === '7' && (await p.inputValue('#duration')) === '20' && Math.round((await C('result')).v.final) === Math.round(await p.evaluate(() => result.end)));
+  ok('api: an unknown name is refused, nothing changes', /unknown name ratee/.test((await C('set', { ratee: 3 })).err) && (await p.inputValue('#rate')) === '7');
+  ok('api: values are clamped like typed ones', (await C('set', { taxRate: 500 })).v.taxRate === 100);
+  { const i = (await C('addDeposit', { name: 'bonus', value: 5000, freq: '12', from: 13, to: 60 })).v; const g = (await C('get')).v.deposits[i];
+    ok('api: addDeposit adds a card with a range', i === 2 && g.limit === true && g.from === 13 && g.to === 60 && (await p.$$('#deps .flow')).length === 3, g); }
+  ok('api: updateFlow and removeFlow', (await C('updateFlow', 'deposits', 2, { value: 6000 })).v.value === 6000 && (await C('removeFlow', 'deposits', 2)).v === 2 && /no item at index 9/.test((await C('removeFlow', 'deposits', 9)).err));
+  { const r = (await C('rows', 'y')).v, m = (await C('rows', 'm')).v; ok('api: rows by year and by month', r.length === 20 && m.length === 240 && Math.abs(r[19].end - m[239].end) < 1e-6 && r[0].year === 1 && m[0].month === 1, [r.length, m.length]); }
+  { const r = (await C('sweep', 'rate', [4, 6, 8])).v; ok('api: sweep gives one result per value, rising with the rate', r.length === 3 && r[0].final < r[1].final && r[1].final < r[2].final && r[2].value === 8 && (await p.inputValue('#rate')) === '7'); }
+  { const r = (await C('solve', { key: 'rate', target: 20e6 })).v; ok('api: solve finds the rate for a target balance', r.found && Math.abs(r.reached - 20e6) < 5 && r.value > 0 && r.value < 100, r);
+    ok('api: solve reports an unreachable target', (await C('solve', { key: 'rate', target: 1, max: 5 })).v.found === false); }
+  ok('api: configurations', (await C('configs.save', 'api-a')).v.overwritten === false && (await C('configs.list')).v.includes('api-a') && (await C('set', { rate: 1 })).v.rate === 1 && (await C('configs.load', 'api-a')).v.rate === 7 && !(await C('configs.remove', 'api-a')).v.includes('api-a'));
+  { const u = (await C('ui.set', { lang: 'en', textSize: 1.15, collapsed: { 'sec-wd': true }, chartView: 'm' })).v;
+    ok('api: ui.set changes language, text size, folding and chart view', u.lang === 'en' && u.textSize === 1.15 && u.collapsed['sec-wd'] === true && u.chartView === 'm' && (await p.getAttribute('html', 'lang')) === 'en' && await p.$eval('#sec-wd', e => e.classList.contains('collapsed')));
+    ok('api: ui.set refuses a wrong value', /lang must be/.test((await C('ui.set', { lang: 'fr' })).err)); await C('ui.set', { lang: 'he', textSize: 1, collapsed: { 'sec-wd': false }, chartView: 'y' }); }
+  ok('api: change events', await p.evaluate(() => { let n = 0, last; const off = calc.on('change', s => { n++; last = s; }); calc.set({ rate: 3 }); off(); calc.set({ rate: 4 }); return n === 1 && last.final > 0; }));
+  ok('api: run refuses unknown and internal commands', /unknown command/.test((await C('_add')).err) && /unknown command/.test((await C('constructor')).err) && /unknown command/.test((await C('configs.nope')).err));
+  await C('reset'); ok('api: reset returns to the defaults', Math.round((await C('result')).v.final) === 90573315);
+  await p.click('#sec-api .ttl h2'); await p.fill('#apiIn', '[{"cmd":"set","args":[{"rate":8}]},{"cmd":"result"}]'); await p.click('#apiRun');
+  ok('api: the command box runs a list of commands', (await p.inputValue('#rate')) === '8' && /"final"/.test(await T(p, 'apiOut')) && !(await p.$eval('#apiOut', e => e.classList.contains('bad'))));
+  await p.fill('#apiIn', '{"cmd":"set","args":[{"x":1}]}'); await p.click('#apiRun'); ok('api: the command box shows errors', /unknown name x/.test(await T(p, 'apiOut')) && await p.$eval('#apiOut', e => e.classList.contains('bad')));
+  await p.fill('#apiIn', 'not json'); await p.click('#apiRun'); ok('api: the command box reports bad JSON', /not valid JSON/.test(await T(p, 'apiOut')));
+  await p.click('#apiHelp'); ok('api: the help button lists the commands', /sweep/.test(await T(p, 'apiOut')));
+  await p.close();
   // account storage races
   const slow = (ms, extra) => `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
       get: async () => { await new Promise(r => setTimeout(r, ${ms})); const v = localStorage.getItem('__fake:' + path); return { exists: v !== null, data: () => JSON.parse(v), metadata: { fromCache: false } }; },
