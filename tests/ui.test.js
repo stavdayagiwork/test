@@ -339,7 +339,7 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.close();
   // --- API
   p = await open(1100); const C = (f, ...a) => p.evaluate(([f, a]) => { try { return { v: calc.run({ cmd: f, args: a }) }; } catch (e) { return { err: e.message }; } }, [f, a]);
-  ok('api: the section starts folded and the version matches', await p.$eval('#sec-api', e => e.classList.contains('collapsed')) && (await C('version')).v === await T(p, 'verTop'));
+  ok('api: no API section on screen, and the version matches', (await p.$('#sec-api')) === null && (await p.$('#apiIn')) === null && (await C('version')).v === await T(p, 'verTop'));
   ok('api: result() equals the screen', Math.round((await C('result')).v.final) === 90573315);
   { const r = await C('simulate', { rate: 5 }); ok('api: simulate does not touch the screen', r.v.summary.final < 40e6 && (await p.inputValue('#rate')) === '10' && /90,573,315/.test(await T(p, 'rEnd')), r.v && r.v.summary.final); }
   await C('set', { rate: 7, duration: 20 }); ok('api: set changes the inputs and the result', (await p.inputValue('#rate')) === '7' && (await p.inputValue('#duration')) === '20' && Math.round((await C('result')).v.final) === Math.round(await p.evaluate(() => result.end)));
@@ -359,11 +359,6 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   ok('api: change events', await p.evaluate(() => { let n = 0, last; const off = calc.on('change', s => { n++; last = s; }); calc.set({ rate: 3 }); off(); calc.set({ rate: 4 }); return n === 1 && last.final > 0; }));
   ok('api: run refuses unknown and internal commands', /unknown command/.test((await C('_add')).err) && /unknown command/.test((await C('constructor')).err) && /unknown command/.test((await C('configs.nope')).err));
   await C('reset'); ok('api: reset returns to the defaults', Math.round((await C('result')).v.final) === 90573315);
-  await p.click('#sec-api .ttl h2'); await p.fill('#apiIn', '[{"cmd":"set","args":[{"rate":8}]},{"cmd":"result"}]'); await p.click('#apiRun');
-  ok('api: the command box runs a list of commands', (await p.inputValue('#rate')) === '8' && /"final"/.test(await T(p, 'apiOut')) && !(await p.$eval('#apiOut', e => e.classList.contains('bad'))));
-  await p.fill('#apiIn', '{"cmd":"set","args":[{"x":1}]}'); await p.click('#apiRun'); ok('api: the command box shows errors', /unknown name x/.test(await T(p, 'apiOut')) && await p.$eval('#apiOut', e => e.classList.contains('bad')));
-  await p.fill('#apiIn', 'not json'); await p.click('#apiRun'); ok('api: the command box reports bad JSON', /not valid JSON/.test(await T(p, 'apiOut')));
-  await p.click('#apiHelp'); ok('api: the help button lists the commands', /sweep/.test(await T(p, 'apiOut')));
   await p.close();
   // account storage races
   const slow = (ms, extra) => `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
