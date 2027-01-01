@@ -329,6 +329,14 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
       for (const st of ['load', 'busy', 'ok', 'err']) { await p.evaluate(x => cloudSet(x), st); if ((await snap()) !== base) same = false; } }
     ok('save status text does not move the page at ' + w + 'px', same); await p.close();
   }
+  // --- years are the default unit of the range
+  p = await open(1100); await p.check('#deposits-0-limit');
+  ok('a range opens in years by default', (await p.getAttribute('#deps [data-res=y] >> nth=0', 'aria-pressed')) === 'true' && /משנה מספר/.test(await p.innerText('#deps .flow >> nth=0')));
+  await p.click('#addWd'); await p.check('#withdrawals-0-limit'); ok('also in a new withdrawal', (await p.getAttribute('#wds [data-res=y]', 'aria-pressed')) === 'true');
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('compound-calc-state-v1')); delete s.deposits[0].res; s.deposits[0].limit = true; s.deposits[0].from = 3; s.deposits[0].to = 20; localStorage.setItem('compound-calc-state-v1', JSON.stringify(s)); });
+  await p.reload(); await p.waitForTimeout(300);
+  ok('an older saved range that is not whole years stays in months', (await p.getAttribute('#deps [data-res=m] >> nth=0', 'aria-pressed')) === 'true' && (await p.inputValue('#deposits-0-from')) === '3');
+  await p.close();
   // account storage races
   const slow = (ms, extra) => `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
       get: async () => { await new Promise(r => setTimeout(r, ${ms})); const v = localStorage.getItem('__fake:' + path); return { exists: v !== null, data: () => JSON.parse(v), metadata: { fromCache: false } }; },
