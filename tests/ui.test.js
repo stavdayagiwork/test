@@ -360,6 +360,19 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   ok('api: run refuses unknown and internal commands', /unknown command/.test((await C('_add')).err) && /unknown command/.test((await C('constructor')).err) && /unknown command/.test((await C('configs.nope')).err));
   await C('reset'); ok('api: reset returns to the defaults', Math.round((await C('result')).v.final) === 90573315);
   await p.close();
+  // --- several amounts in one card
+  p = await open(1100); const fin = async () => Math.round(await p.evaluate(() => result.end));
+  await p.click('#deps .flow >> nth=0 >> .padd'); ok('another amount: the first row holds the old amount, focus on the new one', (await p.inputValue('#deposits-0-part0')) === '14,500' && await p.evaluate(() => document.activeElement.id === 'deposits-0-part1') && (await fin()) === 90573315);
+  await p.fill('#deposits-0-part0', '10000'); await p.fill('#deposits-0-part1', '4500'); await p.fill('#deposits-0-note1', 'של עדן');
+  ok('amounts add up to the same result, under the same terms', (await T(p, 'deposits-0-value')) === '₪14,500' && (await fin()) === 90573315 && (await p.evaluate(() => state.deposits[0].value)) === 14500);
+  await p.fill('#deposits-0-part1', '5500'); ok('a changed amount changes the total live and keeps focus', (await T(p, 'deposits-0-value')) === '₪15,500' && await p.evaluate(() => document.activeElement.id === 'deposits-0-part1') && (await fin()) > 90573315);
+  await p.reload(); await p.waitForTimeout(300); ok('amounts and notes survive a reload', (await p.inputValue('#deposits-0-note1')) === 'של עדן' && (await p.inputValue('#deposits-0-part1')) === '5,500');
+  await p.click('#deps .flow >> nth=0 >> .ft'); ok('a folded card shows the total', /15,500/.test(await p.innerText('#deps .flow >> nth=0')) && !(await p.isVisible('#deposits-0-part0'))); await p.click('#deps .flow >> nth=0 >> .ft');
+  await p.click('#deps .flow >> nth=0 >> .pdel >> nth=1'); ok('removing down to one amount without a note brings the plain field back', (await p.inputValue('#deposits-0-value')) === '10,000' && (await p.$('#deposits-0-part0')) === null);
+  await p.click('#addWd'); await p.click('#wds .padd'); await p.fill('#withdrawals-0-part1', '250'); ok('works for withdrawals too', (await p.evaluate(() => state.withdrawals[0].value)) === 1250);
+  ok('api: parts set the value', (await p.evaluate(() => { const i = calc.addDeposit({ parts: [{ value: 100, note: 'a' }, { value: 250 }] }); return calc.get().deposits[i].value; })) === 350);
+  ok('no side scroll at 320 with several amounts', await (async () => { await p.setViewportSize({ width: 320, height: 700 }); await p.waitForTimeout(150); return !(await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)); })());
+  await p.close();
   // account storage races
   const slow = (ms, extra) => `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
       get: async () => { await new Promise(r => setTimeout(r, ${ms})); const v = localStorage.getItem('__fake:' + path); return { exists: v !== null, data: () => JSON.parse(v), metadata: { fromCache: false } }; },
