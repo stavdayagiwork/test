@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מחשבון ריבית דריבית</title>
+<meta name="claude:search" content="מחשבון ריבית דריבית בעברית (compound interest calculator). מזינים סכום התחלתי, ריבית, משך, תדירות צבירה, הפקדות ומשיכות תקופתיות, ומקבלים יתרה סופית, גרף התפתחות יתרה מול סך ההשקעה, וטבלת פירוט לפי שנה או חודש. כלי חישוב חד-עמודי עם ערכת צבעים בהירה וכהה.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: ledger sheet - inputs on top, one summary block, chart, then the table. Single column, max 880px. */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --surface-2:#eaeef3; --line:#d5dbe3;
+  --ink:#18202b; --ink-2:#5b6675; --accent:#1c3f6e; --accent-ink:#ffffff;
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894; --bad:#b3261e;
+  --font-display:"Frank Ruhl Libre","Times New Roman",serif;
+  --font-body:"Heebo","Segoe UI",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#12161c; --surface:#1a2029; --surface-2:#232b36; --line:#33404f;
+    --ink:#eef1f5; --ink-2:#9aa6b5; --accent:#8fb8f0; --accent-ink:#0e1620;
+    --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --bad:#f2867f; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12161c; --surface:#1a2029; --surface-2:#232b36; --line:#33404f;
+  --ink:#eef1f5; --ink-2:#9aa6b5; --accent:#8fb8f0; --accent-ink:#0e1620;
+  --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --bad:#f2867f; color-scheme:dark;
+}
+/* colour styles: each one redefines the neutral and accent tokens for light and dark; chart series colours stay fixed */
+:root[data-skin="forest"]{--bg:#f1f5f1;--surface:#ffffff;--surface-2:#e5ede6;--line:#cdd9cf;--ink:#16211a;--ink-2:#55655a;--accent:#1f5a3c;--accent-ink:#ffffff}
+@media (prefers-color-scheme:dark){:root[data-skin="forest"]:not([data-theme="light"]){--bg:#111713;--surface:#19211b;--surface-2:#222d25;--line:#33433a;--ink:#edf3ee;--ink-2:#9bab9f;--accent:#8fd0aa;--accent-ink:#0d1711}}
+:root[data-theme="dark"][data-skin="forest"]{--bg:#111713;--surface:#19211b;--surface-2:#222d25;--line:#33433a;--ink:#edf3ee;--ink-2:#9bab9f;--accent:#8fd0aa;--accent-ink:#0d1711}
+:root[data-skin="plum"]{--bg:#f6f3f8;--surface:#ffffff;--surface-2:#ece6f1;--line:#d9d0e1;--ink:#211a29;--ink-2:#655a72;--accent:#5a2d7a;--accent-ink:#ffffff}
+@media (prefers-color-scheme:dark){:root[data-skin="plum"]:not([data-theme="light"]){--bg:#16121b;--surface:#1f1a26;--surface-2:#2a2333;--line:#3f354c;--ink:#f1edf5;--ink-2:#a69bb3;--accent:#c9a3ea;--accent-ink:#170f20}}
+:root[data-theme="dark"][data-skin="plum"]{--bg:#16121b;--surface:#1f1a26;--surface-2:#2a2333;--line:#3f354c;--ink:#f1edf5;--ink-2:#a69bb3;--accent:#c9a3ea;--accent-ink:#170f20}
+:root[data-skin="clay"]{--bg:#f7f3ee;--surface:#ffffff;--surface-2:#efe7dd;--line:#decfbe;--ink:#2a2018;--ink-2:#6f6052;--accent:#8a3f1d;--accent-ink:#ffffff}
+@media (prefers-color-scheme:dark){:root[data-skin="clay"]:not([data-theme="light"]){--bg:#1a1511;--surface:#231d18;--surface-2:#2f2720;--line:#463a2f;--ink:#f5efe8;--ink-2:#b3a393;--accent:#eaa27c;--accent-ink:#1f120a}}
+:root[data-theme="dark"][data-skin="clay"]{--bg:#1a1511;--surface:#231d18;--surface-2:#2f2720;--line:#463a2f;--ink:#f5efe8;--ink-2:#b3a393;--accent:#eaa27c;--accent-ink:#1f120a}
+:root[data-skin="graphite"]{--bg:#f2f2f2;--surface:#ffffff;--surface-2:#e8e8e8;--line:#d2d2d2;--ink:#1b1b1b;--ink-2:#5f5f5f;--accent:#2b2b2b;--accent-ink:#ffffff}
+@media (prefers-color-scheme:dark){:root[data-skin="graphite"]:not([data-theme="light"]){--bg:#121212;--surface:#1b1b1b;--surface-2:#262626;--line:#3a3a3a;--ink:#f0f0f0;--ink-2:#a0a0a0;--accent:#e0e0e0;--accent-ink:#141414}}
+:root[data-theme="dark"][data-skin="graphite"]{--bg:#121212;--surface:#1b1b1b;--surface-2:#262626;--line:#3a3a3a;--ink:#f0f0f0;--ink-2:#a0a0a0;--accent:#e0e0e0;--accent-ink:#141414}
+:root[data-theme="light"][data-skin]{color-scheme:light}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#fsBox{align-items:center;direction:ltr} #fsBox button{padding:5px 9px;font-size:14px} #fsBox button:disabled{opacity:.35;cursor:default} #fsLvl{font-size:12px;color:var(--ink-2);min-width:38px;text-align:center}
+.tools select{width:auto;padding:5px 8px;font-size:14px}
+.tools button{padding:5px 10px;font-size:14px}
+html[dir=ltr] input[type=text]{text-align:left}
+html[dir=ltr] input.txt,html[dir=ltr] #cfgName{direction:ltr !important}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45}
+main{max-width:880px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:20px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--font-display);font-size:28px;margin:0;text-wrap:balance}
+h2{font-family:var(--font-display);font-size:20px;margin:0}
+.ver{font-size:13px;color:var(--ink-2);border:1px solid var(--line);border-radius:999px;padding:2px 10px;direction:ltr}
+section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.ttl{display:flex;align-items:center;gap:6px;min-width:0}
+.ttl button{border:0;background:transparent;color:var(--ink-2);padding:4px 7px;font-size:14px;line-height:1}
+.ttl button:hover:not(:disabled){background:var(--surface-2);color:var(--ink)}
+.ttl button:disabled{opacity:.3;cursor:default}
+.ttl .tri{font-size:23px;line-height:1;color:var(--ink)}
+.ttl .mv{margin-inline-start:2px}
+.sechead{cursor:pointer;user-select:none;-webkit-user-select:none}
+.sechead:not(.ttl){margin:-8px -10px;padding:8px 10px}   /* the strip reaches the card's edges, so the whole top band is one target */
+section>.ttl.sechead{margin:-8px -10px;padding:8px 10px}
+section:not(.collapsed)>.sechead{margin-bottom:-1px}
+section.collapsed>:not(.sechead),section.collapsed .sechead:not(.ttl)>:not(.ttl){display:none !important}
+.rdur{display:block;font-weight:500;font-size:clamp(12px,3.8vw,15px);line-height:1.45;min-height:1.45em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rng.aged{margin-top:24px}
+.rb{position:absolute;top:-20px;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;padding:3px 6px;border-radius:6px;background:var(--accent);color:var(--accent-ink);pointer-events:none}
+.rb[hidden]{display:none}
+.rends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin:-4px 2px 0;font-variant-numeric:tabular-nums}
+.rlbl{min-height:2.9em}  /* room for two lines, so the bar does not move when the caption wraps */
+.rng{position:relative;height:34px;margin:0 2px}
+.rng .trk,.rng .fill{position:absolute;top:15px;height:4px;border-radius:2px}
+.rng .trk{left:0;right:0;background:var(--line)}
+.rng .fill{background:var(--series-1)}
+.rng input{position:absolute;left:0;right:0;top:0;width:100%;height:34px;margin:0;padding:0;background:none;border:0;pointer-events:none;-webkit-appearance:none;appearance:none}
+.rng input::-webkit-slider-runnable-track{background:none;height:34px}
+.rng input::-moz-range-track{background:none}
+.rng input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:24px;height:24px;margin-top:5px;border-radius:50%;background:var(--series-1);border:2px solid var(--surface);cursor:pointer}
+.rng input::-moz-range-thumb{pointer-events:auto;width:20px;height:20px;border-radius:50%;background:var(--series-1);border:2px solid var(--surface);cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2);min-width:0}
+input[type=text],select{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+input.txt{direction:rtl}
+.opt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.opt input[type=text]{width:72px}
+input[type=text]{direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);padding:7px 12px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.del{color:var(--bad)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:6px 12px}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+/* deposits and withdrawals get two different grey tints, mixed from the theme's own surface and ink so they work in every colour style */
+#sec-dep{background:color-mix(in srgb, var(--surface) 95%, var(--ink))}
+#sec-wd{background:color-mix(in srgb, var(--surface) 87%, var(--ink))}
+.flow{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.flow .head strong{font-weight:500}
+.flow.min>:not(:first-child){display:none !important}   /* everything but the title row, including the years/months switch */
+.flow .head{flex-wrap:nowrap}
+.flow .ft{flex:1;min-width:0;display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:3px 2px;text-align:start;color:var(--ink)}
+.flow .ft strong{white-space:nowrap}
+.flow .ftri{color:var(--ink-2);font-size:18px;line-height:1;width:16px;flex:none}
+.flow .fsum{font-size:13px;color:var(--ink-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flow.min .del{padding:2px 8px;font-size:13px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px}
+.empty{color:var(--ink-2);font-size:14px;background:var(--surface-2);border-radius:8px;padding:10px;text-align:center}
+.num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hero{text-align:center}
+.hero .lbl{color:var(--ink-2);font-size:14px}
+.hero .big{font-family:var(--font-display);font-size:clamp(30px,8vw,46px);font-weight:700;line-height:1.1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--surface-2);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.stat span:first-child{font-size:13px;color:var(--ink-2)}
+.stat .num{font-size:17px;font-weight:500}
+.note{font-size:13px;color:var(--ink-2);margin:0}
+.warn{font-size:14px;color:var(--bad);margin:0}
+.zoom{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.zoom button{min-width:40px;padding:6px 10px}
+.zoom button:disabled{opacity:.4;cursor:default}
+.zoom .num{min-width:34px;text-align:center;color:var(--ink-2);font-size:14px}
+#zPan{display:block;width:100%;margin:6px 0 0;accent-color:var(--series-1)}
+#zPan[hidden]{display:none}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--ink-2);flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:6px}
+#chartWrap{position:relative;direction:ltr}
+#chart text.age{font-size:11px;font-weight:500;fill:var(--ink)}
+#chart{display:block;width:100%;height:auto;aspect-ratio:auto;min-height:320px;touch-action:pan-y}
+#chart text{font-family:var(--font-body);font-size:12px;fill:var(--ink-2);font-variant-numeric:tabular-nums}
+/* fixed readout above the chart: shows the point under the pointer, or the last visible point */
+#tip{background:var(--surface-2);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#tip .rd-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+#tip .rd-h b{font-size:16px}
+#tip .rd-h span{font-size:12px;color:var(--ink-2)}
+#tip .rd-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 14px}
+#tip .rd-c{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}  /* label and amount share the same starting edge */
+#tip .rd-c .k{font-size:12px;color:var(--ink-2)}
+#tip .rd-c .num{font-size:16px;font-weight:500}
+#tip i{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:6px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;text-align:start;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--ink-2);font-size:13px;position:sticky;top:0;background:var(--surface)}
+tr.yr{cursor:pointer}
+tr.yr:hover td{background:var(--surface-2)}
+tr.sub td{background:var(--surface-2);font-size:13px}
+tr.cum td{background:var(--surface-2);font-size:13px;color:var(--ink-2);white-space:normal}
+td.tog{width:28px;color:var(--ink-2)}
+/* ---- compact layout (v1.13.0): less padding, two fields per row on a phone, explanations behind an "i" button ---- */
+main{padding:10px 8px 28px;gap:8px}
+h1{font-size:21px} h2{font-size:17px}
+section{padding:8px 10px;gap:7px;border-radius:8px}
+.grid{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px 8px}
+label.f{gap:1px;font-size:12px}
+input[type=text],select{padding:5px 8px;border-radius:6px}
+button{padding:5px 10px}
+.ttl button{padding:3px 6px}
+.flow{padding:7px 8px;gap:6px}
+#deps,#wds{gap:6px !important}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 14px}
+.opt{gap:6px;row-gap:2px} .opt input[type=text]{width:58px}
+.opt .note{flex-basis:100%}
+button.info{width:22px;height:22px;padding:0;border-radius:50%;font-size:12px;font-weight:700;line-height:1;color:var(--ink-2);flex:none}
+button.info[aria-expanded=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.hero .big{font-size:clamp(26px,7vw,38px)} .hero .lbl{font-size:13px}
+.stats{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px}
+.stat{padding:6px 8px;gap:0} .stat span:first-child{font-size:12px} .stat .num{font-size:15px}
+#tip{padding:6px 10px;gap:4px} #tip .rd-g{gap:4px 12px}
+.empty{padding:6px}
+/* wide screens: sections sit side by side in two columns; chart and table keep the full width */
+@media (min-width:1000px){
+  main{max-width:1280px;display:block;columns:2;column-gap:10px}   /* newspaper columns pack sections of different heights without holes */
+  main>*{break-inside:avoid;margin-bottom:10px}
+  main>header,main>footer,#sec-ch,#sec-tb{column-span:all}
+  main>section{margin-top:0;padding-top:8px} #sec-ch,#sec-tb{margin-top:10px}
+}
+[hidden]{display:none !important}   /* an element marked hidden stays hidden whatever its display rule says */
+.undo{position:fixed;z-index:20;bottom:12px;left:12px;right:12px;margin:0 auto;max-width:460px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 12px;padding-inline:12px 8px;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.undo button{background:transparent;color:inherit;border-color:currentColor;white-space:nowrap}
+/* the save status has a line of its own with a fixed height, so the toolbar does not shift when its text changes */
+/* It sits outside the button group: inside it, the length of the text changed the group's width and made the buttons re-wrap. */
+#syncMsg{flex:0 0 100%;width:100%;min-width:0;height:1.45em;line-height:1.45;margin-top:-8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---- v1.18.0 review fixes ---- */
+.tools select{font-size:16px}
+::placeholder{color:var(--ink-2);opacity:1}
+.ttl{gap:2px} .ttl button{min-width:34px;min-height:34px}   /* comfortable touch targets */
+.ttl button:disabled{opacity:.45}
+button.info{position:relative} button.info::after{content:"";position:absolute;inset:-7px}
+.flow.min .del{min-height:32px}
+#zPan{height:28px}
+.zoom button:disabled{opacity:.5}
+.rng input:focus-visible{outline:none}   /* the ring goes on the handle that has focus, not on the whole bar */
+.rng input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.rng input:focus-visible::-moz-range-thumb{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+/* chart readout: the hint has its own one-line row, so the panel keeps its height whatever it says */
+#tip .rd-h{flex-direction:column;align-items:flex-start;gap:0}
+#tip .rd-h b{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#tip .rd-h span{display:block;max-width:100%;min-height:1.45em;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tip .rd-g{grid-template-columns:repeat(2,minmax(0,1fr))}
+#tip .rd-c .num{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* folded card summary */
+.flow .fsum{display:flex;gap:6px}
+.flow .fa{flex:none}
+.flow .fn{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#sec-dep>.opt{flex-wrap:nowrap;align-items:flex-start} #sec-dep>.opt label{flex:1;min-width:0} #sec-dep>.opt input{margin-top:4px;flex:none}
+/* tables: scroll inside their own box so the header stays in view, and the first column stays put when scrolling sideways */
+#sec-tb .tbl{max-height:70vh;overflow:auto}
+#sec-tb th{z-index:2}
+#sec-tb th:nth-child(2),#sec-tb td:nth-child(2),#sec-src th:first-child,#sec-src td:first-child{position:sticky;inset-inline-start:0;background:var(--surface);z-index:1}
+#sec-tb th:nth-child(2){z-index:3}
+#sec-tb tr.sub td:nth-child(2){background:var(--surface-2)}
+#sec-tb tr.yr:hover td:nth-child(2){background:var(--surface-2)}
+#sec-src tr.sub td:first-child{background:var(--surface-2)}
+#sec-src th{white-space:normal} #sec-src th,#sec-src td{padding:6px 7px;font-size:13px} #sec-src td:first-child{min-width:84px}
+tr.cum td{padding:0}
+.cumIn{position:sticky;inset-inline-start:0;box-sizing:border-box;width:var(--tblw,100%);max-width:var(--tblw,100%);padding:8px 10px;white-space:normal;line-height:1.6}
+td.tog{padding-inline:2px}
+.togb{border:0;background:transparent;color:var(--ink-2);padding:2px 6px;min-width:28px;min-height:28px;font-size:14px}
+@media (max-width:480px){ th,td{padding:6px 7px} }
+.parts{display:flex;flex-direction:column;gap:5px}
+.part{display:grid;grid-template-columns:minmax(84px,1fr) minmax(0,1.5fr) 32px;gap:6px;align-items:center}
+.part input{min-width:0}
+.pdel{min-height:32px;padding:0;color:var(--ink-2);font-size:18px;line-height:1}
+.padd{align-self:flex-start;padding:3px 10px;font-size:13px;color:var(--ink-2)}
+.ptot{display:block;padding:7px 2px;font-size:15px;font-weight:600;color:var(--ink)}
+input.inh{color:var(--ink-2)}
+footer{font-size:13px;color:var(--ink-2);text-align:center}
+@media (prefers-reduced-motion:no-preference){button{transition:background .12s}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>מחשבון ריבית דריבית</h1>
+  <div class="tools">
+    <select id="skin" aria-label="ערכת צבעים"><option value="">כחול כהה</option><option value="forest">יער</option><option value="plum">שזיף</option><option value="clay">חמרה</option><option value="graphite">גרפיט</option></select>
+    <button type="button" id="colAll"></button><button type="button" id="expAll"></button>
+    <span class="seg" id="fsBox" role="group"><button type="button" id="fsDown">A-</button><span class="num" id="fsLvl"></span><button type="button" id="fsUp">A+</button></span>
+    <button type="button" id="langBtn"></button>
+    <span class="ver" id="verTop"></span>
+  </div>
+  <span class="note" id="syncMsg" role="status"></span>
+</header>
+<p class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn"></button></p>
+
+<section aria-labelledby="h-in">
+  <div class="head"><h2 id="h-in">נתונים</h2><button id="reset" type="button">איפוס</button></div>
+  <div class="grid">
+    <label class="f">סכום התחלתי (₪)<input type="text" inputmode="decimal" id="initial" data-money></label>
+    <label class="f">ריבית (%)<input type="text" inputmode="decimal" id="rate"></label>
+    <label class="f">הריבית היא
+      <select id="ratePeriod">
+        <option value="annual">שנתית</option><option value="semi">חצי-שנתית</option>
+        <option value="quarterly">רבעונית</option><option value="monthly">חודשית</option>
+        <option value="weekly">שבועית</option><option value="daily">יומית</option>
+      </select></label>
+    <label class="f">משך<input type="text" inputmode="decimal" id="duration"></label>
+    <label class="f">יחידת משך
+      <select id="durUnit"><option value="y">שנים</option><option value="m">חודשים</option></select></label>
+    <label class="f">סוג שנה
+      <select id="yearType">
+        <option value="360">360 ימים (חודשים שווים)</option>
+        <option value="365">365 ימים</option>
+        <option value="leap">365 ימים + שנים מעוברות</option>
+      </select></label>
+    <label class="f">תדירות צבירת ריבית
+      <select id="compFreq">
+        <option value="1">חודשית (12 בשנה)</option><option value="12">שנתית (פעם בשנה)</option>
+        <option value="6">חצי-שנתית (2 בשנה)</option><option value="3">רבעונית (4 בשנה)</option>
+        <option value="2">דו-חודשית (6 בשנה)</option><option value="daily">יומית</option>
+      </select></label>
+  </div>
+  <div class="opts">
+  <div class="opt"><input type="checkbox" id="taxOn"><label for="taxOn">מס רווחי הון</label>
+    <input type="text" inputmode="decimal" id="taxRate" aria-label="שיעור מס רווחי הון באחוזים"><span>%</span>
+    <span class="note">ברירת מחדל 25%. מחושב על הרווח במימוש בסוף התקופה ועל חלק הרווח בכל משיכה.</span></div>
+  <div class="opt"><input type="checkbox" id="inflOn"><label for="inflOn">אינפלציה שנתית ממוצעת</label>
+    <input type="text" inputmode="decimal" id="inflRate" aria-label="אינפלציה שנתית באחוזים"><span>%</span>
+    <span class="note">ברירת מחדל 2% - אמצע יעד יציבות המחירים של בנק ישראל (1%-3%). ניתן לשנות.</span></div>
+  <div class="opt"><input type="checkbox" id="ageOn"><label for="ageOn">הצגת הגיל שלי בגרף ובטבלה</label>
+    <input type="text" inputmode="numeric" id="age" aria-label="הגיל שלי היום בשנים">
+    <span class="note">הגיל שלך היום, בשנים שלמות.</span></div>
+  <div class="opt"><span>אופן חישוב הריבית</span><span class="note">הריבית נזקפת ליתרה באותו מועד שבו היא נצברת (לפי תדירות הצבירה). בין מועדי הצבירה היא מחושבת כריבית פשוטה.</span></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-dep">
+  <div class="head"><h2 id="h-dep">הפקדות</h2><button class="primary" type="button" id="addDep">+ הוספת הפקדה</button></div>
+  <div class="opt"><input type="checkbox" id="incomeMode"><label for="incomeMode">הזנת הכנסה ואחוז חיסכון במקום סכום הפקדה</label></div>
+  <p class="note" id="incNote" hidden></p>
+  <div id="deps" style="display:flex;flex-direction:column;gap:10px"></div>
+</section>
+
+<section aria-labelledby="h-wd">
+  <div class="head"><h2 id="h-wd">משיכות</h2><button class="primary" type="button" id="addWd">+ הוספת משיכה</button></div>
+  <div id="wds" style="display:flex;flex-direction:column;gap:10px"></div>
+</section>
+
+<section aria-labelledby="h-cfg">
+  <h2 id="h-cfg">קונפיגורציות שמורות</h2>
+  <div class="grid">
+    <label class="f">שם לשמירה<input type="text" id="cfgName" style="direction:rtl" maxlength="60" placeholder="למשל: תרחיש בסיס"></label>
+    <label class="f">קונפיגורציה שמורה<select id="cfgList"></select></label>
+  </div>
+  <div class="head" style="justify-content:flex-start">
+    <button class="primary" type="button" id="cfgSave">שמירה</button>
+    <button type="button" id="cfgLoad">טעינה</button>
+    <button type="button" class="del" id="cfgDel">מחיקה</button>
+    <button type="button" id="cfgExport">ייצוא לקובץ</button>
+    <button type="button" id="cfgImportBtn">ייבוא מקובץ</button>
+    <input type="file" id="cfgImport" accept=".json,application/json" hidden>
+  </div>
+  <p class="note" id="cfgMsg" role="status">להעברה לאדם אחר או לגיבוי - ייצוא לקובץ.</p>
+</section>
+
+<section aria-labelledby="h-res">
+  <h2 id="h-res">תוצאות</h2>
+  <div class="hero"><div class="lbl">יתרה סופית</div><div class="big num" id="rEnd"></div></div>
+  <div class="stats">
+    <div class="stat"><span>סך ההשקעה</span><span class="num" id="rInv"></span></div>
+    <div class="stat"><span>סך הריבית שנצברה</span><span class="num" id="rInt"></span></div>
+    <div class="stat"><span>סך ההפקדות</span><span class="num" id="rDep"></span></div>
+    <div class="stat"><span>סך המשיכות</span><span class="num" id="rWd"></span></div>
+    <div class="stat"><span>ריבית שנתית אפקטיבית</span><span class="num" id="rEff"></span></div>
+    <div class="stat" id="tTax" hidden><span>מס רווחי הון (סה"כ)</span><span class="num" id="rTax"></span></div>
+    <div class="stat" id="tNet" hidden><span>יתרה נטו אחרי מס</span><span class="num" id="rNet"></span></div>
+    <div class="stat" id="tReal" hidden><span id="lReal"></span><span class="num" id="rReal"></span></div>
+  </div>
+  <p class="warn" id="warn" hidden></p>
+  <div class="head"><button class="primary" type="button" id="xlsx">ייצוא לאקסל (xlsx)</button><span class="note" id="xmsg" role="status"></span></div>
+  <p class="note" id="simNote"></p>
+</section>
+
+<section aria-labelledby="h-src">
+  <h2 id="h-src">תשואה לפי מקור</h2>
+  <p class="note">כמה הוכנס מכל מקור וכמה הוא שווה בסוף התקופה. הערכים ברוטו - לפני מס ואינפלציה.</p>
+  <div class="tbl"><table><thead id="srcHead"></thead><tbody id="srcBody"></tbody></table></div>
+</section>
+
+<section aria-labelledby="h-ch">
+  <div class="head"><h2 id="h-ch">גרף</h2>
+    <div class="seg" role="group" aria-label="רזולוציית גרף">
+      <button type="button" data-cv="y">לפי שנה</button><button type="button" data-cv="m">לפי חודש</button></div></div>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>יתרה</span><span><i style="background:var(--series-2)"></i>סך ההשקעה</span><span id="lg3" hidden><i style="background:var(--series-3)"></i><span id="lg3t"></span></span></div>
+  <div class="zoom" role="group" aria-label="זום"><button type="button" id="zOut" aria-label="הקטנה">−</button><span class="num" id="zLvl">×1</span><button type="button" id="zIn" aria-label="הגדלה">+</button><button type="button" id="zReset">איפוס זום</button></div>
+  <div id="tip" aria-live="polite"></div>
+  <div id="chartWrap"><svg id="chart" role="img" aria-label="גרף יתרה מול סך ההשקעה לאורך זמן"></svg>
+    <input type="range" id="zPan" min="0" max="1000" step="1" value="0" aria-label="הזזת הגרף לאורך ציר הזמן" hidden></div>
+</section>
+
+<section aria-labelledby="h-tb">
+  <div class="head"><h2 id="h-tb">פירוט יתרה</h2>
+    <div class="seg" role="group" aria-label="רזולוציית טבלה">
+      <button type="button" data-tv="y">לפי שנה</button><button type="button" data-tv="m">לפי חודש</button></div></div>
+  <p class="note" id="tblHint">לחיצה על שנה פותחת את הפירוט החודשי שלה.</p>
+  <div class="tbl"><table><thead><tr><th></th><th>תקופה</th><th>יתרת פתיחה</th><th>הפקדות</th><th>משיכות</th><th>ריבית</th><th>יתרת סגירה</th></tr></thead><tbody id="tbody"></tbody></table></div>
+</section>
+
+<footer>מחשבון ריבית דריבית · <span class="num" id="verBot"></span></footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/*ENGINE-START*/
+var VERSION = 'v1.22.1';
+var RATE_MULT = {annual:1, semi:2, quarterly:4, monthly:12, weekly:52};
+var MDAYS = [31,28,31,30,31,30,31,31,30,31,30,31];
+function isLeap(y){ return (y%4===0 && y%100!==0) || y%400===0; }
+
+// Pure simulation. Returns {rows:[per month], totals, effRate, clipped}
+function simulate(p, startYear){
+  var months = Math.max(0, Math.min(1200, Math.round(p.durUnit==='y' ? p.duration*12 : p.duration)));
+  var baseDays = p.yearType==='360' ? 360 : 365;
+  var R = (p.rate/100) * (p.ratePeriod==='daily' ? baseDays : RATE_MULT[p.ratePeriod]);
+  var daily = p.compFreq==='daily', perDay = p.ratePeriod==='daily';
+  var ci = daily ? 1 : Number(p.compFreq);
+  var bal = p.initial, rows = [], clipped = false;
+  // Pots: pot 0 holds the initial value and every deposit that follows the general rate; a deposit with a rate of its own gets its own pot.
+  // Withdrawals are taken from all pots in proportion to their balances. With a single pot the arithmetic is exactly the one-balance model.
+  var pots = [{bal:p.initial, acc:0, rate:p.rate}], potOf = [];
+  (p.deposits || []).forEach(function(f, i){ var own = f.rate !== undefined && f.rate !== null && f.rate !== '' && isFinite(+f.rate);
+    if (own){ pots.push({bal:0, acc:0, rate:Math.max(0, +f.rate)}); potOf[i] = pots.length - 1; } else potOf[i] = 0; });
+  var total = function(){ var t = pots[0].bal; for (var k=1;k<pots.length;k++) t += pots[k].bal; return t; };
+  var takeOut = function(w){ if (!(w > 0)) return; if (pots.length === 1){ pots[0].bal -= w; return; } var t = total(); pots.forEach(function(q){ q.bal -= w * q.bal / t; }); };
+  var mult = p.ratePeriod==='daily' ? baseDays : RATE_MULT[p.ratePeriod];
+  var totDep = 0, totWd = 0, totInt = 0;
+
+  function flows(list, m, when, into){
+    var sum = 0;
+    for (var i=0;i<list.length;i++){
+      var f = list[i], iv = Number(f.freq);
+      if (f.timing !== when || !(f.value > 0)) continue;
+      // period index decided by its first month (begin) or last month (end)
+      // a flow limited to a range of months runs its cycle from the first month of that range
+      var off = f.limit ? Math.max(0, f.from - 1) : 0; if (m < off) continue;
+      var hit = when==='begin' ? ((m - off) % iv === 0) : ((m - off + 1) % iv === 0);
+      if (!hit) continue;
+      if (f.limit){ var mm = m+1; if (mm < f.from || mm > f.to) continue; }
+      sum += f.value; if (into) pots[potOf[i]].bal += f.value;
+    }
+    return sum;
+  }
+
+  for (var m=0; m<months; m++){
+    var start = bal, dep = 0, wd = 0, interest = 0, w, preB, preE, wdB, wdE;
+    dep = flows(p.deposits, m, 'begin', true); bal = total(); preB = bal;
+    w = flows(p.withdrawals, m, 'begin'); if (w > bal){ w = bal; clipped = true; } takeOut(w); bal = total(); wd += w; wdB = w;
+
+    var yr = startYear + Math.floor(m/12), mi = m % 12, days, yd;
+    if (p.yearType==='360'){ days = 30; yd = 360; }
+    else { var lp = p.yearType==='leap' && isLeap(yr); days = MDAYS[mi] + (lp && mi===1 ? 1 : 0); yd = lp ? 366 : 365; }
+
+    var comp = (m+1) % ci === 0 || m === months-1;
+    for (var k=0;k<pots.length;k++){
+      var q = pots[k], rd = perDay ? q.rate/100 : (q.rate/100)*mult/yd;   // interest rate per day
+      if (daily){ var it = q.bal * (Math.pow(1 + rd, days) - 1); q.bal += it; interest += it; }
+      else { q.acc += q.bal * rd * days; if (comp){ interest += q.acc; q.bal += q.acc; q.acc = 0; } }
+    }
+    bal = total();
+
+    var d2 = flows(p.deposits, m, 'end', true); dep += d2; bal = total(); preE = bal;
+    w = flows(p.withdrawals, m, 'end'); if (w > bal){ w = bal; clipped = true; } takeOut(w); bal = total(); wd += w; wdE = w;
+
+    totDep += dep; totWd += wd; totInt += interest;
+    rows.push({m:m+1, start:start, dep:dep, wd:wd, interest:interest, end:bal, depB:dep-d2, depE:d2, wdB:wdB, wdE:wdE, preB:preB, preE:preE,
+               cumDep:totDep, cumWd:totWd, cumInt:totInt});
+  }
+  var k = daily ? baseDays : 12/ci;
+  return {rows:rows, months:months, end:bal, totDep:totDep, totWd:totWd, totInt:totInt,
+          invested:p.initial + totDep, effRate:Math.pow(1 + R/k, k) - 1, clipped:clipped};
+}
+
+function byYear(rows){
+  var out = [];
+  for (var i=0;i<rows.length;i+=12){
+    var ch = rows.slice(i, i+12), last = ch[ch.length-1], a = {y:i/12+1, start:ch[0].start, dep:0, wd:0, interest:0,
+      end:last.end, cumDep:last.cumDep, cumWd:last.cumWd, cumInt:last.cumInt, months:ch};
+    ch.forEach(function(r){ a.dep += r.dep; a.wd += r.wd; a.interest += r.interest; });
+    out.push(a);
+  }
+  return out;
+}
+// Adds per-row tax due, net and real value. o: {taxOn, taxRate, inflOn, inflRate}
+// Cost basis is indexed to inflation when inflation is on (tax on the real gain); withdrawals release basis pro rata.
+function afterTax(res, p, o){
+  var t = o.taxOn ? o.taxRate/100 : 0, g = o.inflOn ? Math.pow(1 + o.inflRate/100, 1/12) : 1;
+  var basis = p.initial, paid = 0, idx = 1;
+  res.rows.forEach(function(r){
+    // flows at the beginning of the month come before that month's indexation, flows at its end after it
+    var take = function(w, pre){ if (!(w > 0)) return; var fr = pre > 0 ? Math.min(1, w/pre) : 0; paid += t*Math.max(0, w - basis*fr); basis *= (1 - fr); };
+    basis += r.depB; take(r.wdB, r.preB);
+    basis *= g; idx *= g;
+    basis += r.depE; take(r.wdE, r.preE);
+    r.taxDue = t*Math.max(0, r.end - basis); r.net = r.end - r.taxDue; r.real = r.net/idx;
+  });
+  var last = res.rows[res.rows.length-1];
+  res.taxEnd = last ? last.taxDue : 0; res.taxPaid = paid; res.net = res.end - res.taxEnd; res.real = res.net/idx;
+  return res;
+}
+/*ENGINE-END*/
+
+var DEFAULTS = {initial:600000, rate:10, ratePeriod:'annual', duration:35, durUnit:'y', yearType:'360', compFreq:'12',
+  deposits:[{freq:'1', timing:'begin', value:14500, limit:false, from:1, to:420},
+            {freq:'1', timing:'begin', value:7000, limit:false, from:1, to:420}],
+  withdrawals:[], chartView:'y', tableView:'y', taxOn:false, taxRate:25, inflOn:false, inflRate:2, incomeMode:false, ageOn:false, age:35};
+// Age after a number of years from today (completed years); empty text when the option is off.
+function ageAfter(years){ return Math.floor(state.age + years + 1e-9); }
+function ageTag(years){ return state.ageOn ? ' · ' + TR('גיל','Age') + ' ' + ageAfter(years) : ''; }
+var lang = 'he';
+function TR(he, en){ return lang === 'en' ? en : he; }
+var STATIC_EN = {"אופן חישוב הריבית":"How interest is calculated","הצגת הגיל שלי בגרף ובטבלה":"Show my age in the chart and table","הגיל שלי היום בשנים":"My age today in years","הגיל שלך היום, בשנים שלמות.":"Your age today, in whole years.","איפוס זום":"Reset zoom","הגדלה":"Zoom in","הקטנה":"Zoom out","הזזת הגרף לאורך ציר הזמן":"Move the chart along the time axis","זום":"Zoom","מחשבון ריבית דריבית": "Compound interest calculator", "מחשבון ריבית דריבית ·": "Compound interest calculator ·", "נתונים": "Inputs", "איפוס": "Reset", "סכום התחלתי (₪)": "Initial value (₪)", "ריבית (%)": "Interest rate (%)", "הריבית היא": "Interest rate is", "שנתית": "Annual", "חצי-שנתית": "Semiannual", "רבעונית": "Quarterly", "חודשית": "Monthly", "שבועית": "Weekly", "יומית": "Daily", "משך": "Duration", "יחידת משך": "Duration is in", "שנים": "Years", "חודשים": "Months", "סוג שנה": "Year type", "360 ימים (חודשים שווים)": "360 days (equal months)", "365 ימים": "365 days", "365 ימים + שנים מעוברות": "365 days + leap years", "תדירות צבירת ריבית": "Compounding frequency", "חודשית (12 בשנה)": "Monthly (12 a year)", "שנתית (פעם בשנה)": "Annually (once a year)", "חצי-שנתית (2 בשנה)": "Semiannually (2 a year)", "רבעונית (4 בשנה)": "Quarterly (4 a year)", "דו-חודשית (6 בשנה)": "Bimonthly (6 a year)", "מס רווחי הון": "Capital gains tax", "שיעור מס רווחי הון באחוזים": "Capital gains tax rate in percent", "ברירת מחדל 25%. מחושב על הרווח במימוש בסוף התקופה ועל חלק הרווח בכל משיכה.": "Default 25%. Charged on the gain when sold at the end of the period and on the gain part of each withdrawal.", "אינפלציה שנתית ממוצעת": "Average annual inflation", "אינפלציה שנתית באחוזים": "Annual inflation in percent", "ברירת מחדל 2% - אמצע יעד יציבות המחירים של בנק ישראל (1%-3%). ניתן לשנות.": "Default 2% - the middle of the Bank of Israel's price stability target (1%-3%). Editable.", "הריבית נזקפת ליתרה באותו מועד שבו היא נצברת (לפי תדירות הצבירה). בין מועדי הצבירה היא מחושבת כריבית פשוטה.": "Interest is credited to the balance on the compounding schedule. Between compounding dates it accrues as simple interest.", "הפקדות": "Deposits", "+ הוספת הפקדה": "+ Add deposit", "הזנת הכנסה ואחוז חיסכון במקום סכום הפקדה": "Enter income and a savings percentage instead of a deposit amount", "משיכות": "Withdrawals", "+ הוספת משיכה": "+ Add withdrawal", "קונפיגורציות שמורות": "Saved configurations", "שם לשמירה": "Name to save as", "למשל: תרחיש בסיס": "e.g. base scenario", "קונפיגורציה שמורה": "Saved configuration", "שמירה": "Save", "טעינה": "Load", "מחיקה": "Delete", "ייצוא לקובץ": "Export to file", "ייבוא מקובץ": "Import from file", "תוצאות": "Results", "יתרה סופית": "Ending balance", "סך ההשקעה": "Total invested", "סך הריבית שנצברה": "Total interest earned", "סך ההפקדות": "Total deposits", "סך המשיכות": "Total withdrawals", "ריבית שנתית אפקטיבית": "Effective annual rate", "מס רווחי הון (סה\"כ)": "Capital gains tax (total)", "יתרה נטו אחרי מס": "Balance net of tax", "ייצוא לאקסל (xlsx)": "Export to Excel (xlsx)", "תשואה לפי מקור": "Return by source", "כמה הוכנס מכל מקור וכמה הוא שווה בסוף התקופה. הערכים ברוטו - לפני מס ואינפלציה.": "How much went in from each source and what it is worth at the end of the period. Values are gross - before tax and inflation.", "גרף": "Chart", "רזולוציית גרף": "Chart resolution", "לפי שנה": "By year", "לפי חודש": "By month", "יתרה": "Balance", "גרף יתרה מול סך ההשקעה לאורך זמן": "Chart of balance against total invested over time", "פירוט יתרה": "Balance breakdown", "רזולוציית טבלה": "Table resolution", "לחיצה על שנה פותחת את הפירוט החודשי שלה.": "Click a year to open its monthly breakdown.", "תקופה": "Period", "יתרת פתיחה": "Starting balance", "ריבית": "Interest", "יתרת סגירה": "Ending balance", "ערכת צבעים": "Color style", "כחול כהה": "Navy", "יער": "Forest", "שזיף": "Plum", "חמרה": "Clay", "גרפיט": "Graphite"};
+var esc = function(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return '&#'+c.charCodeAt(0)+';'; }); };
+var pctOf = function(f){ return f.pct === undefined ? 100 : f.pct; };
+function effParams(){ var p = clone(state); if (state.incomeMode) p.deposits.forEach(function(f){ f.value = f.value*pctOf(f)/100; }); return p; }
+function flowName(kind, f, i){ return (f.name && String(f.name).trim()) || ((kind==='deposits'?''+TR('הפקדה','Deposit')+' ':''+TR('משיכה','Withdrawal')+' ')+(i+1)); }
+// Per-source split. The simulation is linear in its flows, so each source is simulated alone.
+function sources(p, yr){
+  var out = [], z = clone(p); z.withdrawals = []; z.deposits = [];
+  out.push({name:''+TR('סכום התחלתי','Initial value')+'', income:null, pct:null, dep:p.initial, end:simulate(z, yr).end});
+  state.deposits.forEach(function(f, i){
+    var q = clone(z), u = clone(f); q.initial = 0; u.value = 1; q.deposits = [u];
+    var r = simulate(q, yr), eff = p.deposits[i].value;
+    out.push({name:flowName('deposits', f, i), income:f.value*r.totDep, pct:state.incomeMode ? pctOf(f) : 100, dep:eff*r.totDep, end:eff*r.end});
+  });
+  var sum = out.reduce(function(a, x){ return a + x.end; }, 0);
+  if (result.totWd > 0) out.push({name:''+TR('משיכות (השפעה על היתרה)','Withdrawals (effect on balance)')+'', income:null, pct:null, dep:-result.totWd, end:result.end - sum, wd:true});
+  return out;
+}
+function drawSources(){
+  var src = sources(effParams(), new Date().getFullYear()), inc = state.incomeMode, m = function(v){ return '<td><span class="num">'+(v<0?'-':'')+money(Math.abs(v))+'</span></td>'; };
+  $('srcHead').innerHTML = '<tr><th>'+TR('מקור','Source')+'</th>'+(inc?'<th>'+TR('הכנסה בתקופה','Income in period')+'</th><th>% '+TR('מושקע','invested')+'</th>':'')+'<th>'+TR('הושקע','Invested')+'</th><th>'+TR('שווי בסוף','End value')+'</th><th>'+TR('רווח','Gain')+'</th><th>'+TR('רווח על ההשקעה','Return on investment')+'</th><th>'+TR('חלק מהיתרה','Share of balance')+'</th></tr>';
+  var row = function(x, cls){
+    var gain = x.gain !== undefined ? x.gain : x.end - x.dep, roi = x.dep > 0 && !x.wd ? pc(gain/x.dep*100) : '-';
+    return '<tr'+(cls?' class="'+cls+'"':'')+'><td style="white-space:normal">'+esc(x.name)+'</td>'
+      + (inc ? (x.income==null?'<td>-</td><td>-</td>':m(x.income)+'<td><span class="num">'+(+x.pct.toFixed(1))+'%</span></td>') : '')
+      + m(x.dep) + m(x.end) + (x.wd?'<td>-</td>':m(gain)) + '<td><span class="num">'+roi+'</span></td>'
+      + '<td><span class="num">'+(result.end>0 && (cls || !(result.totWd > 0))?pc(x.end/result.end*100):'-')+'</span></td></tr>';   // with withdrawals a per-source share has no clear meaning
+  };
+  var tot = {name:''+TR('סה"כ','Total')+'', income:src.reduce(function(a,x){ return a+(x.income||0); },0), pct:0, dep:result.invested, end:result.end, gain:result.totInt};
+  tot.pct = tot.income > 0 ? result.totDep/tot.income*100 : 0;
+  $('srcBody').innerHTML = src.map(function(x){ return row(x); }).join('') + row(tot, 'sub');
+  var n = $('incNote'); n.hidden = !inc;
+  n.textContent = inc ? ''+TR('סך ההכנסה בתקופה:','Total income in period:')+' '+money(tot.income)+'. '+TR('מתוכה מושקע:','Of which invested:')+' '+money(result.totDep)+' ('+tot.pct.toFixed(1)+'%).' : '';
+  return src;
+}
+var KEY = 'compound-calc-state-v1';
+var state, result, openYears = {};
+var $ = function(id){ return document.getElementById(id); };
+var clone = function(o){ return JSON.parse(JSON.stringify(o)); };
+// Arabic-Indic and Persian digits are read as ordinary digits
+var asc = function(s){ return String(s == null ? '' : s).replace(/[\u0660-\u0669]/g, function(c){ return c.charCodeAt(0) - 0x660; }).replace(/[\u06F0-\u06F9]/g, function(c){ return c.charCodeAt(0) - 0x6F0; }); };
+var num = function(s){ var v = parseFloat(asc(s).replace(/[^\d.\-]/g,'')); return isFinite(v) ? v : 0; };
+// For rates, durations and percentages: a lone comma followed by one or two digits is a decimal comma (2,5 is 2.5, not 25)
+var dec = function(s){ s = asc(s); if (s.indexOf('.') < 0 && /^[^,]*,\d{1,2}\s*$/.test(s)) s = s.replace(',', '.'); return num(s); };
+var pc = function(v){ return isFinite(v) ? v.toFixed(1)+'%' : '-'; };
+var grp = function(v){ return Math.round(v).toLocaleString('en-US'); };
+var money = function(v){ if (!isFinite(v)) return '-'; return '\u2066₪' + (Math.abs(v) >= 1e15 ? v.toExponential(2) : grp(v)) + '\u2069'; };  // isolates keep the amount left-to-right inside Hebrew text
+function short(v){
+  if (v >= 1e15) return '₪' + v.toExponential(1);
+  if (v >= 1e9) return '₪' + +(v/1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return '₪' + +(v/1e6).toFixed(2) + 'M';
+  if (v >= 1e3) return '₪' + +(v/1e3).toFixed(1) + 'K';
+  return '₪' + Math.round(v);
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} cloudTouch(); }
+
+function FREQS(){ return [['1',''+TR('חודשית','Monthly')+''],['12',''+TR('שנתית','Annually')+''],['6',''+TR('חצי-שנתית','Semiannually')+''],['3',''+TR('רבעונית','Quarterly')+''],['2',''+TR('דו-חודשית','Bimonthly')+'']]; }
+function opts(list, sel){ return list.map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===sel?' selected':'')+'>'+o[1]+'</option>'; }).join(''); }
+
+function rateLbl(f){ return TR('ריבית (%)','Rate (%)') + ' - ' + (f.rate == null ? TR('לפי הנתונים','from Inputs') : TR('נקבעה כאן','set here')); }
+function partSum(f){ return f.parts.reduce(function(a, q){ return a + q.value; }, 0); }
+function renderFlows(kind){
+  var list = state[kind], box = $(kind==='deposits' ? 'deps' : 'wds'), noun = kind==='deposits' ? ''+TR('הפקדה','Deposit')+'' : ''+TR('משיכה','Withdrawal')+'';
+  if (!list.length){ box.innerHTML = '<div class="empty">'+(kind==='deposits'?TR('אין הפקדות','No deposits yet'):TR('אין משיכות','No withdrawals yet'))+'</div>'; return; }
+  box.innerHTML = list.map(function(f,i){
+    var id = kind+'-'+i+'-';
+    var fq = FREQS().filter(function(o){ return o[0] === f.freq; })[0];
+    // the amount comes first and never shrinks; a long name is what gets cut
+    var sum = '<span class="fa"><span class="num">₪' + grp(f.value) + '</span> · ' + (fq ? fq[1] : '') + (kind==='deposits'&&state.incomeMode ? ' · ' + pctOf(f) + '%' : '') + (f.rate != null ? ' · ' + TR('ריבית','rate') + ' ' + f.rate + '%' : '') + '</span>'
+      + (f.name && String(f.name).trim() ? '<span class="fn">' + esc(String(f.name).trim()) + '</span>' : '');
+    return '<div class="flow'+(f.min?' min':'')+'" data-kind="'+kind+'" data-i="'+i+'">'
+      + '<div class="head"><button type="button" class="ft" data-act="min" aria-expanded="'+(!f.min)+'"><span class="ftri">'+(f.min?(lang==='en'?'▸':'◂'):'▾')+'</span><strong>'+noun+' '+(i+1)+'</strong>'
+      + (f.min ? '<span class="fsum">'+sum+'</span>' : '')+'</button><button type="button" class="del" data-act="del">'+TR('הסרה','Remove')+'</button></div>'
+      + '<div class="grid">'
+      + '<label class="f">'+TR('שם / סיווג','Name / category')+'<input type="text" class="txt" maxlength="40" id="'+id+'name" data-k="name" placeholder="'+(kind==='deposits'?''+TR('למשל: משכורת','e.g. salary')+'':''+TR('למשל: חופשה','e.g. vacation')+'')+'" value="'+esc(f.name)+'"></label>'
+      + '<label class="f">'+TR('תדירות','Frequency')+'<select id="'+id+'freq" data-k="freq">'+opts(FREQS(),f.freq)+'</select></label>'
+      + '<label class="f">'+TR('מועד','Timing')+'<select id="'+id+'timing" data-k="timing">'+opts([['begin',''+TR('תחילת התקופה','Beginning of period')+''],['end',''+TR('סוף התקופה','End of period')+'']],f.timing)+'</select></label>'
+      + '<label class="f">'+(kind==='deposits'&&state.incomeMode?''+TR('הכנסה','Income')+' (₪)':''+TR('סכום','Amount')+' (₪)')+(f.parts ? '<span class="ptot num" id="'+id+'value">₪'+grp(f.value)+'</span>' : '<input type="text" inputmode="decimal" id="'+id+'value" data-k="value" data-money value="'+grp(f.value)+'">')+'</label>'
+      + (kind==='deposits' ? '<label class="f"><span class="rl">'+rateLbl(f)+'</span><input type="text" inputmode="decimal" id="'+id+'rate" data-k="rate" class="'+(f.rate==null?'inh':'')+'" value="'+(f.rate==null?state.rate:f.rate)+'"></label>' : '')
+      + (kind==='deposits'&&state.incomeMode ? '<label class="f">'+TR('אחוז להשקעה','Percent invested')+' (%)<input type="text" inputmode="decimal" id="'+id+'pct" data-k="pct" value="'+pctOf(f)+'"></label>' : '')
+      + '</div>'
+      // several amounts under the same terms; the card's amount is their sum
+      + (f.parts ? '<div class="parts">' + f.parts.map(function(q, j){ return '<div class="part">'
+          + '<input type="text" inputmode="decimal" id="'+id+'part'+j+'" data-k="part" data-p="'+j+'" data-money value="'+grp(q.value)+'" aria-label="'+TR('סכום','Amount')+' '+(j+1)+'">'
+          + '<input type="text" class="txt" maxlength="40" id="'+id+'note'+j+'" data-k="note" data-p="'+j+'" value="'+esc(q.note)+'" placeholder="'+TR('הערה, למשל: של עדן','Note, e.g. Eden\'s')+'" aria-label="'+TR('הערה לסכום','Note for amount')+' '+(j+1)+'">'
+          + '<button type="button" class="pdel" data-act="pdel" data-p="'+j+'" aria-label="'+TR('הסרת סכום','Remove amount')+' '+(j+1)+'">×</button></div>'; }).join('') + '</div>' : '')
+      + '<button type="button" class="padd" data-act="padd">+ '+TR('סכום נוסף','Another amount')+'</button>'
+      + '<label class="chk"><input type="checkbox" id="'+id+'limit" data-k="limit"'+(f.limit?' checked':'')+'>'+TR('הגבלה לטווח חודשים','Limit to a range of months')+'</label>'
+      + (f.limit ? '<div class="head"><div class="seg" role="group" aria-label="'+TR('רזולוציית הבר','Bar resolution')+'">'
+        + '<button type="button" data-res="y" aria-pressed="'+(f.res==='y')+'">'+TR('שנים','Years')+'</button><button type="button" data-res="m" aria-pressed="'+(f.res!=='y')+'">'+TR('חודשים','Months')+'</button></div>'
+        + '</div><strong class="rdur"></strong>'
+        + '<div class="rng"><div class="trk"></div><div class="fill"></div><span class="rb a"></span><span class="rb b"></span>'
+        + '<input type="range" min="1" step="1" id="'+id+'fromR" data-k="from" aria-label="'+TR('תחילת הטווח','Range start')+'">'
+        + '<input type="range" min="1" step="1" id="'+id+'toR" data-k="to" aria-label="'+TR('סוף הטווח','Range end')+'"></div>'
+        + '<div class="rends"><span class="rs"></span><span class="re"></span></div><p class="note rlbl"></p><div class="grid">'
+        + '<label class="f">'+(f.res==='y'?TR('משנה מספר','From year number'):TR('מחודש מספר','From month number'))+'<input type="text" inputmode="numeric" id="'+id+'from" data-k="from"></label>'
+        + '<label class="f">'+(f.res==='y'?TR('עד שנה מספר (כולל)','To year number (inclusive)'):TR('עד חודש מספר (כולל)','To month number (inclusive)'))+'<input type="text" inputmode="numeric" id="'+id+'to" data-k="to"></label></div>' : '')
+      + '</div>';
+  }).join('');
+  box.querySelectorAll('.flow').forEach(rngSync);
+}
+function ymLabel(m){ var y = Math.floor((m-1)/12)+1; return ''+TR('חודש','Month')+' '+m+' ('+TR('שנה','Year')+' '+y+')'; }
+// Keeps the slider, the number fields, the coloured span and the caption of one row in step with the state.
+// Age bubbles ride on the two handles of the range bar: age when the range starts and when it ends.
+function ageBubbles(box){
+  var f = state[box.dataset.kind][+box.dataset.i], rng = box.querySelector('.rng'); if (!f || !f.limit || !rng) return;
+  var A = rng.querySelector('.rb.a'), B = rng.querySelector('.rb.b'), max = totalMonths(), U = rngUnit(f), maxU = Math.ceil(max/U);
+  var on = state.ageOn && !(f.from > f.to || f.from > max); rng.classList.toggle('aged', !!state.ageOn); A.hidden = B.hidden = !on; if (!on) return;
+  var a = Math.min(f.from, max), b = Math.min(Math.max(f.to, a), max), span = Math.max(1, maxU-1);
+  var pa = (Math.floor((a-1)/U))/span*100, pb = (Math.ceil(b/U)-1)/span*100, rtl = getComputedStyle(box).direction === 'rtl';
+  var ageA = ageAfter((a-1)/12), ageB = ageAfter(b/12), near = Math.abs(pb - pa) < 22;
+  var put = function(el, pct, txt){   // the handle is 24px wide, so its centre moves from 12px to (width - 12px)
+    el.style.left = el.style.right = ''; el.style[rtl ? 'right' : 'left'] = 'calc(' + pct + '% + ' + (12 - 0.24*pct).toFixed(1) + 'px)';
+    el.style.transform = 'translateX(' + (rtl ? '' : '-') + '50%)'; el.textContent = txt;
+  };
+  if (near){ B.hidden = true; put(A, (pa+pb)/2, TR('גיל','Age') + ' ' + (ageA === ageB ? ageA : ageA + '-' + ageB)); }   // one bubble when the handles are close
+  else { put(A, pa, TR('גיל','Age') + ' ' + ageA); put(B, pb, TR('גיל','Age') + ' ' + ageB); }
+}
+function durText(n){
+  var y = Math.floor(n/12), m = n % 12, parts = [];
+  if (y) parts.push(y === 1 ? TR('שנה אחת','1 year') : y + ' ' + TR('שנים','years'));
+  if (m) parts.push(m === 1 ? TR('חודש אחד','1 month') : m + ' ' + TR('חודשים','months'));
+  return parts.join(TR(' ו-', ', ')) || '0';
+}
+// Range bar units: months, or whole years (a year covers months 12k-11 .. 12k). The state always holds months.
+function rngUnit(f){ return f.res === 'y' ? 12 : 1; }
+function rngSync(box, skip){
+  var f = state[box.dataset.kind][+box.dataset.i]; if (!f || !f.limit) return;
+  var max = totalMonths(), U = rngUnit(f), maxU = Math.ceil(max/U), empty = f.from > f.to || f.from > max, a = Math.min(f.from, max), b = Math.min(Math.max(f.to, a), max);
+  var ua = Math.floor((a-1)/U)+1, ub = Math.ceil(b/U), fill = box.querySelector('.fill'), span = Math.max(1, maxU-1);
+  box.querySelectorAll('[data-k=from],[data-k=to]').forEach(function(el){
+    if (el.type === 'range') el.max = maxU;
+    if (el === skip) return; var isFrom = el.dataset.k === 'from';
+    // sliders show the clamped range; the number fields show what is really stored, also when the range is inverted
+    el.value = el.type === 'range' ? (isFrom ? ua : ub) : (isFrom ? Math.floor((f.from-1)/U)+1 : Math.ceil(Math.min(f.to, max)/U));
+  });
+  var rtl = getComputedStyle(box).direction === 'rtl', lo = (ua-1)/span*100, hi = (maxU-ub)/span*100;
+  fill.style[rtl?'right':'left'] = lo+'%'; fill.style[rtl?'left':'right'] = hi+'%';
+  ageBubbles(box);
+  var unit = U === 12 ? TR('שנה','Year') : TR('חודש','Month');
+  box.querySelector('.rs').textContent = TR('התחלה:','Start:') + ' ' + unit + ' 1'; box.querySelector('.re').textContent = TR('סוף:','End:') + ' ' + unit + ' ' + maxU;
+  box.querySelector('.rdur').textContent = TR('זמן השקעה שנבחר:','Selected period:') + ' ' + (empty ? TR('אין - הטווח ריק','none - the range is empty') : durText(b-a+1));
+  box.querySelector('.rlbl').textContent = empty ? TR('תחילת הטווח אחרי סופו או אחרי סוף התקופה, ולכן שום סכום לא נכנס לחישוב.','The range starts after it ends, or after the end of the period, so no amount is counted.') : a === 1 && b >= max ? TR('לאורך כל התקופה','Throughout the entire period')
+    : TR('מ','From ') + ymLabel(a) + ' ' + TR('עד','to') + ' ' + ymLabel(b);
+}
+
+function fillInputs(){
+  $('initial').value = grp(state.initial); $('rate').value = state.rate; $('duration').value = state.duration;
+  $('taxRate').value = state.taxRate; $('inflRate').value = state.inflRate;
+  ['taxOn','inflOn','incomeMode','ageOn'].forEach(function(k){ $(k).checked = !!state[k]; }); $('age').value = state.age;
+  ['ratePeriod','durUnit','yearType','compFreq'].forEach(function(k){ $(k).value = state[k]; });
+  renderFlows('deposits'); renderFlows('withdrawals');
+}
+
+function recalc(){
+  var eff = effParams();
+  result = afterTax(simulate(eff, new Date().getFullYear()), eff, state);
+  var tx = state.taxOn, inf = state.inflOn, tot = result.taxEnd + result.taxPaid;
+  $('tTax').hidden = $('tNet').hidden = !tx; $('tReal').hidden = !inf; $('lg3').hidden = !(tx || inf);
+  $('rTax').textContent = money(tot); $('rNet').textContent = money(result.net); $('rReal').textContent = money(result.real);
+  $('lReal').textContent = tx ? ''+TR('שווי ריאלי נטו (בשקלים של היום)','Net real value (in today\'s shekels)')+'' : ''+TR('שווי ריאלי (בשקלים של היום)','Real value (in today\'s shekels)')+'';
+  $('lg3t').textContent = tx && inf ? ''+TR('ריאלי נטו אחרי מס','Real, net of tax')+'' : tx ? ''+TR('נטו אחרי מס','Net of tax')+'' : ''+TR('שווי ריאלי','Real value')+'';
+  $('simNote').textContent = ''+TR('סימולציה בלבד: ריבית קבועה, ללא עמלות','Simulation only: fixed rate, no fees')+'' + (tx ? '' : ', '+TR('ללא מס','no tax')+'') + (inf ? '' : ', '+TR('ללא אינפלציה','no inflation')+'') + '.'
+    + (tx ? ' '+TR('המס:','Tax:')+' '+state.taxRate+'% '+TR('על הרווח','on the')+'' + (inf ? ' '+TR('הריאלי (בסיס העלות מוצמד לאינפלציה)','real gain (cost basis indexed to inflation)')+'' : ' '+TR('הנומינלי','nominal gain')+'') + (result.taxPaid > 0 ? '; '+TR('מזה','of which')+' '+money(result.taxPaid)+' '+TR('על משיכות, שמוצגות ברוטו.','on withdrawals, which are shown gross.')+'' : '.') : '');
+  drawSources();
+  $('rEnd').textContent = money(result.end);
+  $('rInv').textContent = money(result.invested);
+  $('rInt').textContent = money(result.totInt);
+  $('rDep').textContent = money(result.totDep);
+  $('rWd').textContent = money(result.totWd);
+  $('rEff').textContent = isFinite(result.effRate) ? (result.effRate*100).toFixed(3) + '%' : '-';
+  var msgs = [], asked = Math.round(state.durUnit==='y' ? state.duration*12 : state.duration);
+  if (result.clipped) msgs.push(TR('שים לב: משיכה אחת לפחות חרגה מהיתרה והוגבלה ליתרה הזמינה.','Note: at least one withdrawal exceeded the balance and was limited to the available balance.'));
+  if (asked > MAX_MONTHS) msgs.push(TR('המשך הוגבל ל-100 שנים (1,200 חודשים).','The duration was limited to 100 years (1,200 months).'));
+  if (!isFinite(result.end)) msgs.push(TR('התוצאה גדולה מכדי לחשב אותה. הקטן את הריבית או את המשך.','The result is too large to compute. Lower the rate or the duration.'));
+  var w = $('warn'); w.hidden = !msgs.length; w.textContent = msgs.join(' ');
+  document.querySelectorAll('[data-cv]').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.cv===state.chartView); });
+  document.querySelectorAll('[data-tv]').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.tv===state.tableView); });
+  document.querySelectorAll('#deps [data-k="rate"]').forEach(function(el){ var bx = el.closest('.flow'), fr = state.deposits[+bx.dataset.i]; if (fr && fr.rate == null && el !== document.activeElement) el.value = state.rate; });
+  var mixed = state.deposits.some(function(f){ return f.rate != null && f.rate !== state.rate; }); $('rEff').parentNode.firstElementChild.textContent = mixed ? TR('ריבית שנתית אפקטיבית (הכללית)','Effective annual rate (general)') : TR('ריבית שנתית אפקטיבית','Effective annual rate');
+  drawChart(); drawTable(); save(); apiEmit('change');
+}
+
+/* ---------- chart ---------- */
+var chartPts = [], chartGeo = null;
+function niceMax(v){ if (v<=0) return 1; var e = Math.pow(10, Math.floor(Math.log10(v))), f = v/e;
+  return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e; }
+// Zoom: the visible window is xMax/zoom wide and starts at pan*(xMax - width). The y axis rescales to what is visible.
+var zoom = 1, pan = 0, chartVis = [];
+function zoomMax(n){ return Math.max(1, Math.pow(2, Math.floor(Math.log2(Math.max(1, (n-1)/3))))); }
+function setZoom(z){
+  var g = chartGeo; if (!g) return;
+  var centre = g.x0 + g.w/2, w = g.xMax/z, room = g.xMax - w;
+  zoom = z; pan = room > 0 ? Math.min(1, Math.max(0, (centre - w/2)/room)) : 0; unhover(); drawChart();
+}
+function drawChart(){
+  var svg = $('chart'), W = svg.clientWidth || 600, ageRow = state.ageOn, H = ageRow ? 336 : 320, L = 62, Rp = 14, T = 12, B = ageRow ? 50 : 34;
+  var third = state.taxOn || state.inflOn;
+  var pts = [{x:0, bal:state.initial, inv:state.initial, real:state.initial, int:0}], rows = result.rows, byM = state.chartView==='m';
+  rows.forEach(function(r,i){
+    if (byM || (i+1)%12===0 || i===rows.length-1)
+      pts.push({x: byM ? r.m : r.m/12, real:isFinite(r.real) ? r.real : 0, bal:isFinite(r.end) ? r.end : 0, inv:state.initial + r.cumDep, int:isFinite(r.cumInt) ? r.cumInt : 0});
+  });
+  chartPts = pts;
+  var xMax = Math.max(pts[pts.length-1].x, 1), zm = zoomMax(pts.length);
+  zoom = Math.min(Math.max(1, zoom), zm); if (zoom === 1) pan = 0;
+  var w = xMax/zoom, x0 = pan*(xMax - w), x1 = x0 + w, eps = 1e-9;
+  var i0 = 0, i1 = pts.length-1;
+  while (i0 < pts.length-1 && pts[i0+1].x <= x0 + eps) i0++;      // keep one point before the window, so lines reach the edge
+  while (i1 > 0 && pts[i1-1].x >= x1 - eps) i1--;
+  var vis = pts.slice(i0, i1+1), inside = vis.filter(function(p){ return p.x >= x0 - eps && p.x <= x1 + eps; });
+  chartVis = inside.length ? inside : vis;
+  var yMax = niceMax(Math.max.apply(null, vis.map(function(p){ return Math.max(p.bal, p.inv); })));
+  var X = function(x){ return L + (W-L-Rp)*(x - x0)/w; }, Y = function(y){ return T + (H-T-B)*(1 - y/yMax); };
+  chartGeo = {X:X, Y:Y, W:W, H:H, L:L, Rp:Rp, T:T, B:B, xMax:xMax, x0:x0, w:w};
+  var s = '<defs><clipPath id="plotClip"><rect x="'+(L-1)+'" y="0" width="'+(W-L-Rp+8)+'" height="'+(H-B+1)+'"/></clipPath></defs>';
+  for (var i=0;i<=4;i++){ var yv = yMax*i/4, yy = Y(yv);
+    s += '<line x1="'+L+'" x2="'+(W-Rp)+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--line)" stroke-width="1"/>'
+       + '<text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end">'+short(yv)+'</text>'; }
+  var step = niceMax(w/6); if (byM && step < 1) step = 1;
+  for (var xv = Math.ceil(x0/step - eps)*step; xv <= x1 + eps; xv += step)
+    s += '<text x="'+X(xv)+'" y="'+(H-B+18)+'" text-anchor="middle">'+(+xv.toFixed(2))+'</text>'
+       + (ageRow ? '<text class="age" x="'+X(xv)+'" y="'+(H-B+32)+'" text-anchor="middle">'+ageAfter(byM ? xv/12 : xv)+'</text>' : '');
+  s += '<text x="'+(L+(W-L-Rp)/2)+'" y="'+(H-2)+'" text-anchor="middle">'+(byM?TR('חודשים','Months'):TR('שנים','Years'))+(ageRow?TR(' (שורה שנייה: גיל)',' (second row: age)'):'')+'</text>';
+  var path = function(k){ return vis.map(function(p,i){ return (i?'L':'M')+X(p.x).toFixed(1)+' '+Y(p[k]).toFixed(1); }).join(' '); };
+  s += '<g clip-path="url(#plotClip)">';
+  s += '<path d="'+path('bal')+' L'+X(vis[vis.length-1].x).toFixed(1)+' '+Y(0)+' L'+X(vis[0].x).toFixed(1)+' '+Y(0)+' Z" fill="var(--series-1)" opacity=".1"/>';
+  s += '<path d="'+path('inv')+'" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-linejoin="round"/>';
+  if (third) s += '<path d="'+path('real')+'" fill="none" stroke="var(--series-3)" stroke-width="2" stroke-linejoin="round"/>';
+  s += '<path d="'+path('bal')+'" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round"/>';
+  var last = pts[pts.length-1];
+  s += '<circle cx="'+X(last.x)+'" cy="'+Y(last.inv)+'" r="4" fill="var(--series-2)" stroke="var(--surface)" stroke-width="2"/>';
+  s += '<circle cx="'+X(last.x)+'" cy="'+Y(last.bal)+'" r="4" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2"/></g>';
+  s += '<g id="hov" style="display:none"><line id="hl" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--ink-2)" stroke-width="1" stroke-dasharray="3 3"/>'
+     + '<circle id="h3" r="4.5" fill="var(--series-3)" stroke="var(--surface)" stroke-width="2"'+(third?'':' style="display:none"')+'/>'
+     + '<circle id="h2" r="4.5" fill="var(--series-2)" stroke="var(--surface)" stroke-width="2"/>'
+     + '<circle id="h1" r="4.5" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2"/></g>';
+  svg.setAttribute('viewBox', '0 0 '+W+' '+H); svg.innerHTML = s;
+  $('zLvl').textContent = '×' + zoom; $('zIn').disabled = zoom >= zm; $('zOut').disabled = $('zReset').disabled = zoom <= 1;
+  $('zPan').hidden = zoom <= 1; $('zPan').value = Math.round(pan*1000);
+  showPoint(chartVis[chartVis.length-1], false);
+}
+function hover(ev){
+  if (!chartGeo) return;
+  var svg = $('chart'), r = svg.getBoundingClientRect(), g = chartGeo, px = (ev.clientX - r.left) * (r.width ? g.W / r.width : 1);
+  var xv = g.x0 + (px - g.L) / (g.W - g.L - g.Rp) * g.w, best = 0, bd = Infinity;
+  chartVis.forEach(function(p,i){ var d = Math.abs(p.x - xv); if (d < bd){ bd = d; best = i; } });
+  var p = chartVis[best], cx = g.X(p.x), tip = $('tip');
+  $('hov').style.display = ''; $('hl').setAttribute('x1', cx); $('hl').setAttribute('x2', cx);
+  $('h1').setAttribute('cx', cx); $('h1').setAttribute('cy', g.Y(p.bal));
+  $('h2').setAttribute('cx', cx); $('h2').setAttribute('cy', g.Y(p.inv));
+  $('h3').setAttribute('cx', cx); $('h3').setAttribute('cy', g.Y(p.real));
+  showPoint(p, true);
+}
+function showPoint(p, picked){
+  var byM = state.chartView==='m', cell = function(sw, label, v){ return '<div class="rd-c"><span class="k">'+(sw?'<i style="background:var(--series-'+sw+')"></i>':'')+label+'</span><span class="num">'+money(v)+'</span></div>'; };
+  var whole = Math.abs(p.x - Math.round(p.x)) < 1e-9;   // a partial last year is named by its month
+  var title = p.x===0 ? TR('התחלה','Start') : (byM || !whole ? TR('חודש','Month')+' '+(byM ? p.x : Math.round(p.x*12)) : TR('שנה','Year')+' '+Math.round(p.x));
+  title += ageTag(byM ? p.x/12 : p.x);
+  $('tip').innerHTML = '<div class="rd-h"><b>'+title+'</b><span>'+(picked ? TR('נקודה נבחרת','Selected point') : TR('סוף הטווח המוצג - גע בגרף או רחף מעליו','End of the shown range - touch or hover the chart'))+'</span></div><div class="rd-g">'
+    + cell(1, TR('יתרה','Balance'), p.bal) + cell(2, TR('סך ההשקעה','Total invested'), p.inv) + cell(0, TR('ריבית שנצברה','Interest earned'), p.int)
+    + (state.taxOn || state.inflOn ? cell(3, esc($('lg3t').textContent), p.real) : '') + '</div>';
+}
+function unhover(){ var h = $('hov'); if (h) h.style.display = 'none'; if (chartVis.length) showPoint(chartVis[chartVis.length-1], false); }
+
+/* ---------- table ---------- */
+function cells(label, r, cls, tog){
+  return '<tr class="'+cls+'"'+(tog!==undefined?' data-y="'+tog+'"':'')+'><td class="tog">'+(tog!==undefined?'<button type="button" class="togb" aria-expanded="'+!!openYears[tog]+'" aria-label="'+TR('פירוט חודשי של שנה','Monthly detail of year')+' '+tog+'">'+(openYears[tog]?'▾':(lang==='en'?'▸':'◂'))+'</button>':'')+'</td><td>'+label+'</td>'
+    + [r.start, r.dep, r.wd, r.interest, r.end].map(function(v){ return '<td><span class="num">'+money(v)+'</span></td>'; }).join('') + '</tr>';
+}
+function drawTable(){
+  var h = '', byM = state.tableView==='m';
+  $('tblHint').hidden = byM;
+  if (byM) h = result.rows.map(function(r){ return cells(TR('חודש','Month')+' '+r.m+ageTag(r.m/12), r, ''); }).join('');
+  else byYear(result.rows).forEach(function(y){
+    h += cells(TR('שנה','Year')+' '+y.y+ageTag(y.months[y.months.length-1].m/12), y, 'yr', y.y);
+    if (openYears[y.y]){
+      h += '<tr class="cum"><td colspan="7"><div class="cumIn">'+TR('מצטבר עד סוף שנה','Cumulative to end of year')+' '+y.y+': '+TR('הפקדות','Deposits')+' <span class="num">'+money(y.cumDep)
+        + '</span> · '+TR('משיכות','Withdrawals')+' <span class="num">'+money(y.cumWd)+'</span> · '+TR('ריבית','Interest')+' <span class="num">'+money(y.cumInt)
+        + '</span> · '+TR('סך ההשקעה','Total invested')+' <span class="num">'+money(state.initial + y.cumDep)+'</span> · '+TR('שינוי יתרה בשנה','Balance change in year')+' <span class="num">'
+        + (y.end>=y.start?'+':'-')+money(Math.abs(y.end-y.start))+'</span></div></td></tr>';
+      h += y.months.map(function(r){ return cells(TR('חודש','Month')+' '+r.m+ageTag(r.m/12), r, 'sub'); }).join('');
+    }
+  });
+  var tw = document.querySelector('#sec-tb .tbl'); if (tw) $('tbody').style.setProperty('--tblw', tw.clientWidth + 'px');
+  var keep = document.activeElement && document.activeElement.classList.contains('togb') ? document.activeElement.closest('tr').dataset.y : null;
+  $('tbody').innerHTML = h || '<tr><td colspan="7">'+TR('אין תקופות לחישוב - הזן משך גדול מאפס.','No periods to calculate - enter a duration above zero.')+'</td></tr>';
+}
+
+/* ---------- Excel export ---------- */
+function buildWorkbook(){
+  var sel = function(id){ var e = $(id); return e.options[e.selectedIndex].text; };
+  var fl = function(list, name){ return list.map(function(f,i){
+    var fq = FREQS().filter(function(o){ return o[0]===f.freq; })[0][1];
+    var isDep = name===''+TR('הפקדה','Deposit')+'', v = isDep && state.incomeMode ? f.value*pctOf(f)/100 : f.value;
+    return [flowName(isDep?'deposits':'withdrawals', f, i), v, (isDep && state.incomeMode ? ''+TR('הכנסה','Income')+' '+grp(f.value)+' × '+pctOf(f)+'%, ' : '')+fq+', '+(f.timing==='begin'?''+TR('תחילת התקופה','Beginning of period')+'':''+TR('סוף התקופה','End of period')+'')+(f.limit?', '+TR('חודשים','Months')+' '+f.from+'-'+Math.min(f.to,totalMonths()):'')]; }); };
+  var sum = [[''+TR('מחשבון ריבית דריבית','Compound interest calculator')+'', VERSION], [],
+    [''+TR('נתונים','Inputs')+''], [''+TR('סכום התחלתי','Initial value')+'', state.initial], [''+TR('ריבית','Interest')+' (%)', state.rate, sel('ratePeriod')],
+    [''+TR('משך','Duration')+'', state.duration, sel('durUnit')], [''+TR('סוג שנה','Year type')+'', sel('yearType')], [''+TR('תדירות צבירת ריבית','Compounding frequency')+'', sel('compFreq')]]
+    .concat(fl(state.deposits,''+TR('הפקדה','Deposit')+''), fl(state.withdrawals,''+TR('משיכה','Withdrawal')+''), [[],
+    [''+TR('תוצאות','Results')+''], [''+TR('יתרה סופית','Ending balance')+'', result.end], [''+TR('סך ההשקעה','Total invested')+'', result.invested], [''+TR('סך הריבית שנצברה','Total interest earned')+'', result.totInt],
+    [''+TR('סך ההפקדות','Total deposits')+'', result.totDep], [''+TR('סך המשיכות','Total withdrawals')+'', result.totWd], [''+TR('ריבית שנתית אפקטיבית','Effective annual rate')+' (%)', +(result.effRate*100).toFixed(3)]],
+    state.taxOn ? [[''+TR('מס רווחי הון','Capital gains tax')+' (%)', state.taxRate], [''+TR('מס רווחי הון (סה"כ)','Capital gains tax (total)')+'', result.taxEnd + result.taxPaid], [''+TR('יתרה נטו אחרי מס','Balance net of tax')+'', result.net]] : [],
+    state.inflOn ? [[''+TR('אינפלציה שנתית','Annual inflation')+' (%)', state.inflRate], [''+TR('שווי ריאלי','Real value')+''+(state.taxOn?' '+TR('נטו','net')+'':'')+' ('+TR('בשקלים של היום)','in today\'s shekels)')+'', result.real]] : []);
+  var srcRows = [[''+TR('מקור','Source')+'',''+TR('הכנסה בתקופה','Income in period')+'','% '+TR('מושקע','invested')+'',''+TR('הושקע','Invested')+'',''+TR('שווי בסוף','End value')+'',''+TR('רווח','Gain')+'']].concat(sources(effParams(), new Date().getFullYear()).map(function(x){
+    return [x.name, x.income == null ? '' : x.income, x.pct == null ? '' : x.pct, x.dep, x.end, x.wd ? '' : x.end - x.dep]; }),
+    [[TR('סה"כ','Total'), '', '', result.invested, result.end, result.totInt]]);
+  var head = [''+TR('יתרת פתיחה','Starting balance')+'',''+TR('הפקדות','Deposits')+'',''+TR('משיכות','Withdrawals')+'',''+TR('ריבית','Interest')+'',''+TR('יתרת סגירה','Ending balance')+'',''+TR('הפקדות מצטבר','Cumulative deposits')+'',''+TR('משיכות מצטבר','Cumulative withdrawals')+'',''+TR('ריבית מצטבר','Cumulative interest')+'']
+    .concat(state.taxOn ? [TR('מס במימוש','Tax if sold'), TR('נטו אחרי מס','Net of tax')] : [], state.inflOn ? [state.taxOn ? TR('שווי ריאלי נטו','Net real value') : TR('שווי ריאלי','Real value')] : []);
+  var line = function(lbl, r){ var l = r.months ? r.months[r.months.length-1] : r;
+    return [lbl, r.start, r.dep, r.wd, r.interest, r.end, r.cumDep, r.cumWd, r.cumInt].concat(state.taxOn ? [l.taxDue, l.net] : [], state.inflOn ? [l.real] : [], state.ageOn ? [ageAfter(l.m/12)] : []); };
+  if (state.ageOn) head.push(TR('גיל','Age'));
+  var yrs = [[''+TR('שנה','Year')+''].concat(head)].concat(byYear(result.rows).map(function(y){ return line(y.months.length < 12 ? y.y + ' (' + y.months.length + ' ' + TR('חודשים','months') + ')' : y.y, y); }));
+  var mon = [[''+TR('חודש','Month')+''].concat(head)].concat(result.rows.map(function(r){ return line(r.m, r); }));
+  var wb = XLSX.utils.book_new(); wb.Workbook = {Views:[{RTL:lang !== 'en'}]};
+  [[''+TR('סיכום','Summary')+'',sum,[30,16,40]], [''+TR('לפי מקור','By source')+'',srcRows,[28,16,10,16,16,16]], [''+TR('לפי שנה','By year')+'',yrs], [''+TR('לפי חודש','By month')+'',mon]].forEach(function(d){
+    var ws = XLSX.utils.aoa_to_sheet(d[1]);
+    Object.keys(ws).forEach(function(k){ var c = ws[k]; if (k[0] !== '!' && c.t === 'n'){ if (Math.abs(c.v) >= 1000) c.z = '#,##0'; else if (c.v !== Math.round(c.v)) c.z = '0.00'; } });
+    ws['!cols'] = (d[2] || [8,16,14,14,14,16,16,16,16,14,16,16]).map(function(w){ return {wch:w}; });
+    XLSX.utils.book_append_sheet(wb, ws, d[0]);
+  });
+  return XLSX.write(wb, {bookType:'xlsx', type:'array'});
+}
+async function exportXlsx(){
+  var msg = $('xmsg'), name = 'compound-interest-' + VERSION + '.xlsx';
+  if (!window.XLSX){ msg.textContent = ''+TR('ספריית האקסל לא נטענה - נדרש חיבור לאינטרנט.','The Excel library did not load - an internet connection is required.')+''; return; }
+  try{
+    var buf = buildWorkbook();
+    var dl = window.claude && claude.use ? await claude.use('downloads') : null;
+    if (dl){ await dl.save({filename:name, data:buf}); msg.textContent = ''+TR('הקובץ נשמר.','File saved.')+''; return; }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    msg.textContent = ''+TR('הקובץ נשלח להורדה.','File sent to download.')+'';
+  }catch(e){
+    msg.textContent = e && e.code === 'declined' ? ''+TR('ההורדה בוטלה.','Download cancelled.')+'' : ''+TR('לא ניתן לשמור קובץ בתצוגה הזו. פתח את העמוד בדפדפן במחשב ונסה שוב.','Files cannot be saved in this view. Open the page in a desktop browser and try again.')+'';
+  }
+}
+
+/* ---------- saved configurations ---------- */
+var CFG_KEY = 'compound-calc-configs-v1', configs = {};
+function cfgMsg(t){ $('cfgMsg').textContent = t; }
+var own = function(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }, badName = function(n){ return n === '__proto__' || n === 'constructor' || n === 'prototype'; };
+function cfgRead(){ var raw; try{ raw = JSON.parse(localStorage.getItem(CFG_KEY)); }catch(e){ raw = null; } configs = {};
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) Object.keys(raw).forEach(function(k){ if (!badName(k)) configs[k] = raw[k]; }); }
+function cfgWrite(){ cloudTouch(); try{ localStorage.setItem(CFG_KEY, JSON.stringify(configs)); return true; }catch(e){ return cloud.ready; } }
+function cfgRender(selName){
+  var l = $('cfgList'), names = Object.keys(configs).sort(); l.textContent = '';
+  if (!names.length){ var o = document.createElement('option'); o.value = ''; o.textContent = ''+TR('אין קונפיגורציות שמורות','No saved configurations')+''; l.appendChild(o); }
+  names.forEach(function(n){ var o = document.createElement('option'); o.value = n; o.textContent = n; l.appendChild(o); });
+  if (selName && own(configs, selName)) l.value = selName;
+}
+// Accept only known fields, with sane types, so a bad file cannot break the page.
+function cfgClean(o){
+  if (!o || typeof o !== 'object') return null;
+  var c = clone(DEFAULTS), pick = function(v, list, d){ return list.indexOf(String(v)) >= 0 ? String(v) : d; };
+  c.initial = Math.max(0, num(o.initial)); c.rate = Math.max(0, num(o.rate)); c.duration = Math.max(0, num(o.duration));
+  c.ratePeriod = pick(o.ratePeriod, ['annual','semi','quarterly','monthly','weekly','daily'], 'annual');
+  c.durUnit = pick(o.durUnit, ['y','m'], 'y'); c.yearType = pick(o.yearType, ['360','365','leap'], '360');
+  c.compFreq = pick(o.compFreq, ['1','12','6','3','2','daily'], '12');
+  c.ageOn = !!o.ageOn; c.age = o.age === undefined ? 35 : Math.min(120, Math.max(0, Math.round(num(o.age))));
+  c.taxOn = !!o.taxOn; c.inflOn = !!o.inflOn; c.incomeMode = !!o.incomeMode;
+  c.taxRate = o.taxRate === undefined ? 25 : Math.min(100, Math.max(0, num(o.taxRate)));
+  c.inflRate = o.inflRate === undefined ? 2 : Math.min(100, Math.max(0, num(o.inflRate)));
+  c.chartView = pick(o.chartView, ['y','m'], 'y'); c.tableView = pick(o.tableView, ['y','m'], 'y');
+  ['deposits','withdrawals'].forEach(function(k){
+    c[k] = (Array.isArray(o[k]) ? o[k] : []).slice(0, 50).map(function(f){ f = f || {};
+      return {min:!!f.min, res:f.res === 'm' || (f.res !== 'y' && f.limit && ((num(f.from)-1) % 12 || (num(f.to) % 12 && num(f.to) < TO_END))) ? 'm' : 'y' /* years by default; an older saved range that is not whole years stays in months */, name:String(f.name == null ? '' : f.name).slice(0, 40), pct:f.pct === undefined ? 100 : Math.min(100, Math.max(0, num(f.pct))), freq:pick(f.freq, ['1','12','6','3','2'], '1'), timing:pick(f.timing, ['begin','end'], 'begin'),
+        value:Math.max(0, num(f.value)), limit:!!f.limit, from:Math.max(1, Math.round(num(f.from)) || 1), to:Math.max(1, Math.round(num(f.to)) || 1)}; });
+  });
+  ['deposits','withdrawals'].forEach(function(k){ c[k].forEach(function(x, i){ var ps = o[k][i] && o[k][i].parts;
+    if (Array.isArray(ps) && ps.length){ x.parts = ps.slice(0, 20).map(function(q){ q = q || {}; return {value:Math.max(0, Math.round(num(q.value))), note:String(q.note == null ? '' : q.note).slice(0, 40)}; }); x.value = partSum(x); } }); });
+  // a deposit's own rate; empty means it follows the general rate
+  c.deposits.forEach(function(x, i){ var r = o.deposits[i] && o.deposits[i].rate; x.rate = r === undefined || r === null || r === '' || !isFinite(dec(r)) ? null : Math.max(0, dec(r)); });
+  return c;
+}
+function cfgApply(c){ state = c; openYears = {}; zoom = 1; pan = 0; fillInputs(); recalc(); }
+async function saveFile(name, data, mime){
+  var dl = window.claude && claude.use ? await claude.use('downloads') : null;
+  if (dl){ await dl.save({filename:name, data:data}); return; }
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:mime}));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+function cfgInit(){
+  cfgRead(); cfgRender();
+  // another tab of the same browser saved or deleted a configuration: pick it up, so the tabs do not overwrite each other
+  window.addEventListener('storage', function(e){ if (e.key === CFG_KEY){ cfgRead(); cfgRender($('cfgList').value); } });
+  $('cfgSave').addEventListener('click', function(){
+    var n = $('cfgName').value.trim() || $('cfgList').value;
+    if (!n){ cfgMsg(''+TR('הזן שם לקונפיגורציה לפני השמירה.','Enter a configuration name before saving.')+''); return; }
+    if (badName(n)){ cfgMsg(TR('השם הזה אינו זמין. בחר שם אחר.','This name is not available. Choose another name.')); return; }
+    var existed = own(configs, n); configs[n] = clone(state);
+    if (!cfgWrite()){ delete configs[n]; cfgMsg(''+TR('הדפדפן חסם שמירה מקומית. השתמש בייצוא לקובץ.','The browser blocked local storage. Use export to file.')+''); return; }
+    cfgRender(n); $('cfgName').value = ''; cfgMsg((existed ? ''+TR('עודכן:','Updated:')+' ' : ''+TR('נשמר:','Saved:')+' ') + n);
+  });
+  $('cfgLoad').addEventListener('click', function(){
+    var n = $('cfgList').value, c = own(configs, n) ? cfgClean(configs[n]) : null;
+    if (!c){ cfgMsg(''+TR('בחר קונפיגורציה שמורה לטעינה.','Choose a saved configuration to load.')+''); return; }
+    cfgApply(c); cfgMsg(''+TR('נטען:','Loaded:')+' ' + n);
+  });
+  $('cfgDel').addEventListener('click', function(){
+    var n = $('cfgList').value; if (!own(configs, n)){ cfgMsg(''+TR('אין קונפיגורציה למחיקה.','No configuration to delete.')+''); return; }
+    delete configs[n]; cfgWrite(); cfgRender(); cfgMsg(''+TR('נמחק:','Deleted:')+' ' + n);
+  });
+  $('cfgExport').addEventListener('click', async function(){
+    var all = clone(configs); all['['+TR('מצב נוכחי','Current state')+']'] = clone(state);
+    try{ await saveFile('compound-interest-configs.json', JSON.stringify({app:'compound-calc', version:VERSION, configs:all}, null, 2), 'application/json');
+      cfgMsg(''+TR('יוצא לקובץ:','Exported to file:')+' ' + Object.keys(all).length + ' '+TR('קונפיגורציות (כולל המצב הנוכחי).','configurations (including the current state).')+''); }
+    catch(e){ cfgMsg(e && e.code === 'declined' ? ''+TR('הייצוא בוטל.','Export cancelled.')+'' : ''+TR('לא ניתן לשמור קובץ בתצוגה הזו. פתח את העמוד בדפדפן במחשב ונסה שוב.','Files cannot be saved in this view. Open the page in a desktop browser and try again.')+''); }
+  });
+  $('cfgImportBtn').addEventListener('click', function(){ $('cfgImport').click(); });
+  $('cfgImport').addEventListener('change', function(){
+    var f = this.files[0]; this.value = ''; if (!f) return;
+    f.text().then(function(t){
+      var d = JSON.parse(t), src = d && d.configs, n = 0, over = 0, last;
+      if (!src || typeof src !== 'object') throw 0;
+      Object.keys(src).forEach(function(k){ if (k === '__proto__' || k === 'constructor' || k === 'prototype') return; var c = cfgClean(src[k]), nm = String(k).slice(0,60); if (c && !badName(nm)){ if (own(configs, nm)) over++; configs[nm] = c; n++; last = nm; } });
+      if (!n) throw 0;
+      var ok = cfgWrite(); cfgRender(last);
+      cfgMsg(''+TR('יובאו','Imported')+' ' + n + ' '+TR('קונפיגורציות','configurations')+'' + (over ? ' (' + over + ' ' + TR('החליפו קונפיגורציות קיימות באותו שם','replaced existing ones with the same name') + ')' : '') + (ok ? '.' : ', '+TR('אך הדפדפן חסם שמירה מקומית - הן זמינות עד סגירת העמוד.','but the browser blocked local storage - they are available until the page is closed.')+'') + ' '+TR('בחר אחת ולחץ טעינה.','Choose one and press Load.')+'');
+    }).catch(function(){ cfgMsg(''+TR('הקובץ אינו קובץ קונפיגורציה תקין של המחשבון.','This is not a valid configuration file for this calculator.')+''); });
+  });
+}
+
+/* ---------- sections: collapse and reorder ---------- */
+var LAY_KEY = 'compound-calc-layout-v1', layout = {order:[], collapsed:{}};
+function laySave(){ try{ localStorage.setItem(LAY_KEY, JSON.stringify(layout)); }catch(e){} cloudTouch(); }
+function secList(){ return Array.prototype.slice.call(document.querySelectorAll('main > section')); }
+function layRefresh(){
+  var list = secList(); layout.order = list.map(function(x){ return x.id; });
+  list.forEach(function(sec, i){
+    var c = !!layout.collapsed[sec.id], tri = sec.querySelector('.tri');
+    sec.classList.toggle('collapsed', c); tri.textContent = c ? (lang==='en'?'▸':'◂') : '▾'; tri.setAttribute('aria-expanded', !c);
+    var nm = sec.querySelector('h2').textContent; tri.setAttribute('aria-label', TR('קיפול או פתיחה:','Collapse or expand:')+' '+nm);
+    sec.querySelector('[data-mv="-1"]').setAttribute('aria-label', TR('הזזה למעלה:','Move up:')+' '+nm); sec.querySelector('[data-mv="1"]').setAttribute('aria-label', TR('הזזה למטה:','Move down:')+' '+nm);
+    sec.querySelector('[data-mv="-1"]').disabled = i === 0; sec.querySelector('[data-mv="1"]').disabled = i === list.length-1;
+  });
+}
+function layInit(){
+  try{ var l = JSON.parse(localStorage.getItem(LAY_KEY)); if (l && Array.isArray(l.order)) layout = {order:l.order, collapsed:l.collapsed || {}}; }catch(e){}
+  var main = document.querySelector('main'), foot = main.querySelector('footer');
+  secList().forEach(function(sec){
+    var h2 = sec.querySelector('h2'), name = h2.textContent, ttl = document.createElement('div');
+    sec.id = 'sec-' + h2.id.slice(2); ttl.className = 'ttl';
+    h2.parentNode.insertBefore(ttl, h2);
+    ttl.innerHTML = '<button type="button" class="tri" aria-label="'+TR('קיפול או פתיחה:','Collapse or expand:')+' '+esc(name)+'"></button>';
+    ttl.appendChild(h2);
+    ttl.insertAdjacentHTML('beforeend', '<button type="button" class="mv" data-mv="-1" aria-label="'+TR('הזזה למעלה:','Move up:')+' '+esc(name)+'">▲</button>'
+      + '<button type="button" data-mv="1" aria-label="'+TR('הזזה למטה:','Move down:')+' '+esc(name)+'">▼</button>');
+    (ttl.parentNode === sec ? ttl : ttl.parentNode).classList.add('sechead');
+  });
+  layout.order.forEach(function(id){ var el = document.getElementById(id); if (el && el.parentNode === main) main.insertBefore(el, foot); });
+  secList().forEach(function(sec){ if (layout.order.indexOf(sec.id) < 0) main.insertBefore(sec, foot); });  // sections added in a later version go last
+  layRefresh();
+  main.addEventListener('click', function(e){
+    var b = e.target.closest('.ttl button');
+    // a click anywhere on the header strip folds the section too - except on its own buttons and controls
+    var hd = e.target.closest('.sechead');
+    if (!b && hd && !e.target.closest('button,input,select,label,a,.seg')) b = hd.querySelector('.tri');
+    if (!b) return;
+    var sec = b.closest('section');
+    if (b.classList.contains('tri')){
+      layout.collapsed[sec.id] = !layout.collapsed[sec.id]; layRefresh(); laySave();
+      if (!layout.collapsed[sec.id] && sec.id === 'sec-ch') drawChart();
+      return;
+    }
+    var list = secList(), i = list.indexOf(sec), j = i + Number(b.dataset.mv);
+    if (j < 0 || j >= list.length) return;
+    if (j < i) main.insertBefore(sec, list[j]); else main.insertBefore(list[j], sec);
+    layRefresh(); laySave();
+    (b.disabled ? sec.querySelector('.tri') : b).focus(); sec.scrollIntoView({block:'nearest'});
+  });
+}
+
+/* ---------- language and colour style ---------- */
+var PREF_KEY = 'compound-calc-prefs-v1', prefs = {lang:'he', skin:''};
+var DYN_IDS = ['deps','wds','srcHead','srcBody','tbody','tip','chart','cfgList','xmsg','cfgMsg','incNote','simNote','warn','lReal','lg3t','langBtn','colAll','expAll','verTop','verBot','syncMsg','fsBox','undo'];
+// Static page text: every text node and label attribute keeps its Hebrew original and is swapped by exact match.
+function translateStatic(){
+  var tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, en = lang === 'en';
+  var skip = function(el){ for (; el; el = el.parentElement) if (el.id && DYN_IDS.indexOf(el.id) >= 0 || el.tagName === 'SCRIPT') return true; return false; };
+  while ((n = tw.nextNode())){
+    if (skip(n.parentElement)) continue;
+    if (n.__he === undefined) n.__he = n.nodeValue;
+    var key = n.__he.trim(); if (!key) continue;
+    n.nodeValue = en && STATIC_EN[key] ? n.__he.replace(key, STATIC_EN[key]) : n.__he;
+  }
+  document.querySelectorAll('[aria-label],[placeholder]').forEach(function(el){
+    if (skip(el) || el.closest('.ttl')) return;
+    ['aria-label','placeholder'].forEach(function(a){
+      if (!el.hasAttribute(a)) return;
+      var store = 'data-he-' + a; if (!el.hasAttribute(store)) el.setAttribute(store, el.getAttribute(a));
+      var he = el.getAttribute(store); el.setAttribute(a, en && STATIC_EN[he] ? STATIC_EN[he] : he);
+    });
+  });
+}
+function applyPrefs(rerender){
+  lang = prefs.lang === 'en' ? 'en' : 'he';
+  var h = document.documentElement; h.lang = lang; h.dir = lang === 'en' ? 'ltr' : 'rtl';
+  if (prefs.skin) h.setAttribute('data-skin', prefs.skin); else h.removeAttribute('data-skin');
+  var fs = fsClean(prefs.fs), fi = FS_STEPS.indexOf(fs); document.querySelector('main').style.zoom = fs === 1 ? '' : fs;
+  $('fsLvl').textContent = Math.round(fs*100) + '%'; $('fsDown').disabled = fi === 0; $('fsUp').disabled = fi === FS_STEPS.length - 1;
+  $('fsBox').setAttribute('aria-label', TR('גודל הכתב','Text size')); $('fsDown').setAttribute('aria-label', TR('הקטנת הכתב','Smaller text')); $('fsUp').setAttribute('aria-label', TR('הגדלת הכתב','Larger text'));
+  $('skin').value = prefs.skin; $('langBtn').textContent = lang === 'en' ? 'עברית' : 'English';
+  $('colAll').textContent = TR('כווץ הכל', 'Collapse all'); $('expAll').textContent = TR('פתח הכל', 'Expand all');
+  $('chart').setAttribute('aria-label', TR('גרף יתרה מול סך ההשקעה לאורך זמן', 'Chart of balance against total invested over time'));
+  translateStatic(); document.querySelectorAll('button.info').forEach(function(b){ b.setAttribute('aria-label', TR('הצגת הסבר','Show explanation')); }); document.title = TR('מחשבון ריבית דריבית', 'Compound interest calculator');
+  if (rerender){ undoHide(); fillInputs(); recalc(); cfgRender($('cfgList').value); layRefresh(); $('xmsg').textContent = '';
+    cfgMsg(TR('להעברה לאדם אחר או לגיבוי - ייצוא לקובץ.', 'To pass to someone else or back up, export to file.')); }
+  try{ localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); }catch(e){}
+  cloudShow(); cloudTouch();
+}
+// Text size: a whole-page scale, so text, fields and spacing grow together and nothing overlaps.
+var FS_STEPS = [0.85, 1, 1.15, 1.3, 1.5];
+function fsClean(v){ v = +v; return FS_STEPS.indexOf(v) >= 0 ? v : 1; }
+function prefsInit(){
+  try{ var p = JSON.parse(localStorage.getItem(PREF_KEY)); if (p){ prefs.lang = p.lang === 'en' ? 'en' : 'he'; prefs.skin = ['forest','plum','clay','graphite'].indexOf(p.skin) >= 0 ? p.skin : ''; prefs.fs = fsClean(p.fs); } }catch(e){}
+  applyPrefs(false);
+  var setAll = function(c){ secList().forEach(function(x){ layout.collapsed[x.id] = c; }); layRefresh(); laySave(); if (!c) drawChart(); };
+  $('colAll').addEventListener('click', function(){ setAll(true); }); $('expAll').addEventListener('click', function(){ setAll(false); });
+  $('langBtn').addEventListener('click', function(){ prefs.lang = lang === 'en' ? 'he' : 'en'; applyPrefs(true); });
+  var fsStep = function(d){ var i = FS_STEPS.indexOf(fsClean(prefs.fs)) + d; if (i < 0 || i >= FS_STEPS.length) return; prefs.fs = FS_STEPS[i]; applyPrefs(false); unhover(); drawChart(); document.querySelectorAll('.flow').forEach(ageBubbles); };
+  $('fsDown').addEventListener('click', function(){ fsStep(-1); }); $('fsUp').addEventListener('click', function(){ fsStep(1); });
+  $('skin').addEventListener('change', function(){ prefs.skin = this.value; applyPrefs(false); drawChart(); });
+}
+
+/* ---------- events ---------- */
+function totalMonths(){ return Math.min(MAX_MONTHS, Math.max(1, Math.round(state.durUnit==='y' ? state.duration*12 : state.duration))); }
+// A range end at or past the last month is stored as TO_END, so it keeps following the duration when that changes.
+var MAX_MONTHS = 1200, TO_END = MAX_MONTHS;
+function toEnd(m){ return m >= totalMonths() ? TO_END : m; }
+/* ---------- account storage: keeps inputs, saved configurations, layout and preferences between visits and across devices ---------- */
+// The browser's own storage is not kept between visits inside the Claude app, so everything is also written to a private per-person document.
+var AT_KEY = 'compound-calc-at-v1';   // when this browser's copy was last changed by the person
+var cloud = {doc:null, ready:false, dirty:false, early:false, hot:false, quiet:true, timer:0, busy:false, again:false, fail:0, status:'local'};
+function cloudShow(){
+  var m = {local:TR('נשמר בדפדפן זה בלבד','Saved in this browser only'), load:TR('טוען נתונים שמורים...','Loading saved data...'), ok:TR('נשמר בחשבון שלך','Saved to your account'),
+    busy:TR('שומר...','Saving...'), err:TR('השמירה בחשבון נכשלה, מנסה שוב','Saving to your account failed, retrying')};
+  $('syncMsg').textContent = m[cloud.status];
+}
+function cloudSet(st){ cloud.status = st; cloudShow(); }
+function cloudStamp(t){ try{ localStorage.setItem(AT_KEY, String(t || Date.now())); }catch(e){} }
+function cloudTouch(){
+  if (cloud.quiet) return;
+  // A change made while the stored data are still on their way must not count as newer than them: it would wipe the account copy.
+  if (cloud.status === 'load'){ cloud.early = true; return; }
+  cloud.dirty = true; cloudStamp(); if (!cloud.ready) return; clearTimeout(cloud.timer); cloud.timer = setTimeout(cloudPush, 1200);
+}
+async function cloudPush(){
+  if (!cloud.ready) return; if (cloud.busy){ cloud.again = true; return; }   // one write at a time
+  cloud.busy = true; cloud.dirty = false; clearTimeout(cloud.timer); cloudSet('busy'); var at = Date.now();
+  try{
+    await cloud.doc.set({v:1, state:JSON.stringify(state), configs:JSON.stringify(configs), layout:JSON.stringify(layout), prefs:JSON.stringify(prefs), at:at});
+    cloud.fail = 0; cloudStamp(at); cloudSet('ok');
+  }catch(e){   // try again later, with growing pauses
+    cloud.dirty = true; cloud.fail++; cloudSet('err');
+    if (cloud.fail <= 6) cloud.timer = setTimeout(cloudPush, [3000, 10000, 30000, 60000, 120000, 300000][cloud.fail - 1]);
+  }
+  cloud.busy = false; if (cloud.again){ cloud.again = false; cloudPush(); }
+}
+function cloudFlush(){ if (cloud.ready && cloud.dirty && !cloud.busy) cloudPush(); }   // leaving the page or coming back online: write now
+function cloudApply(d, keepLocal){
+  var get = function(k){ try{ return JSON.parse(d[k]); }catch(e){ return null; } }, s = get('state'), c = get('configs'), l = get('layout'), pr = get('prefs');
+  cloud.quiet = true;
+  try{
+    // saved configurations are merged from both sides, never dropped; on the same name the newer side wins
+    var theirs = {}; if (c && typeof c === 'object' && !Array.isArray(c)) Object.keys(c).forEach(function(k){ if (!badName(k)){ var v = cfgClean(c[k]); if (v) theirs[k] = v; } });
+    var merged = {}; [keepLocal ? theirs : configs, keepLocal ? configs : theirs].forEach(function(src){ Object.keys(src).forEach(function(k){ merged[k] = src[k]; }); });
+    configs = merged; try{ localStorage.setItem(CFG_KEY, JSON.stringify(configs)); }catch(e){}
+    cfgRender($('cfgList').value);
+    if (!keepLocal){
+      var ns = s && typeof s === 'object' && !Array.isArray(s) ? cfgClean(Object.assign(clone(DEFAULTS), s)) : state;
+      var nl = l && Array.isArray(l.order) ? {order:l.order.filter(function(x){ return typeof x === 'string'; }), collapsed:l.collapsed && typeof l.collapsed === 'object' ? l.collapsed : {}} : layout;
+      var np = pr && typeof pr === 'object' ? {lang:pr.lang === 'en' ? 'en' : 'he', skin:['forest','plum','clay','graphite'].indexOf(pr.skin) >= 0 ? pr.skin : '', fs:fsClean(pr.fs)} : prefs;
+      var J = JSON.stringify, sameState = J(ns) === J(state), sameRest = J(nl) === J(layout) && J(np) === J({lang:prefs.lang, skin:prefs.skin, fs:fsClean(prefs.fs)});
+      if (!sameState || !sameRest){   // nothing is redrawn when the stored copy equals what is on screen, so focus and view are kept
+        var act = document.activeElement, actId = act && act.id;
+        state = ns; layout = nl; prefs.lang = np.lang; prefs.skin = np.skin; prefs.fs = np.fs;
+        var main = document.querySelector('main'), foot = main.querySelector('footer');
+        layout.order.forEach(function(id){ var el = document.getElementById(id); if (el && el.parentNode === main && el.tagName === 'SECTION') main.insertBefore(el, foot); });
+        if (!sameState){ openYears = {}; zoom = 1; pan = 0; }
+        try{ localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(LAY_KEY, JSON.stringify(layout)); }catch(e){}
+        applyPrefs(true); drawChart();
+        if (actId && $(actId) && $(actId) !== document.activeElement) try{ $(actId).focus(); }catch(e){}
+      }
+    }
+  }catch(e){}
+  cloud.quiet = false;
+}
+async function cloudInit(){
+  if (!(window.claude && claude.use)) return;
+  var local = function(){ cloudSet('local'); if (cloud.early){ cloud.early = false; cloudStamp(); } };
+  cloudSet('load');
+  try{
+    var db = await claude.use('db'), user = await claude.use('user'), id = db && user ? await user.id() : null;
+    if (!id){ local(); return; }
+    cloud.doc = db.doc('data/users/' + id + '/calc');
+    for (var tries = 0; tries < 4 && !cloud.ready; tries++){
+      if (tries) await new Promise(function(r){ setTimeout(r, 1500); });
+      var snap = await Promise.race([cloud.doc.get(), new Promise(function(r){ setTimeout(function(){ r(null); }, 10000); })]);
+      // "nothing found" from the cache does not prove that nothing is stored, so only a real answer unlocks writing
+      if (snap && (snap.exists || !(snap.metadata && snap.metadata.fromCache))){
+        if (snap.exists){
+          var d = snap.data() || {}, mine = 0; try{ mine = +localStorage.getItem(AT_KEY) || 0; }catch(e){}
+          var keep = cloud.hot || mine > (+d.at || 0);   // this browser holds something newer than the account (edited offline, or a write that never left)
+          cloudApply(d, keep); if (keep) cloud.dirty = true;
+        } else if (cloud.early) cloud.dirty = true;
+        cloud.early = false; cloud.ready = true;
+      }
+    }
+    if (!cloud.ready){ local(); return; }
+    cloudSet('ok'); if (cloud.dirty) cloudPush();
+  }catch(e){ local(); }
+}
+// A short "undo" offer after an action that throws data away (reset, removing a deposit or a withdrawal).
+var undoFn = null, undoTimer = 0;
+function undoHide(){ clearTimeout(undoTimer); undoFn = null; $('undo').hidden = true; $('undoMsg').textContent = ''; $('undoBtn').textContent = ''; }
+function offerUndo(msg, fn){
+  undoFn = fn; $('undoMsg').textContent = msg; $('undoBtn').textContent = TR('ביטול','Undo'); $('undo').hidden = false;
+  clearTimeout(undoTimer); undoTimer = setTimeout(undoHide, 12000);
+}
+
+/* ---------------- API (v1.20.0) ----------------
+   window.calc controls everything the screen can do, plus calculations that never touch the screen.
+   Every value goes through the same cleaning as a loaded configuration. Wrong names and indexes throw an Error, they are not ignored. */
+var apiSubs = [];
+function apiEmit(ev){ if (!apiSubs.length) return; var sum = apiSummary(result, state); apiSubs.slice().forEach(function(s){ if (s.ev === ev){ try{ s.fn(sum); }catch(e){} } }); }
+function apiSummary(res, st){
+  return {final:res.end, invested:res.invested, interest:res.totInt, deposits:res.totDep, withdrawals:res.totWd, effectiveRate:res.effRate, months:res.rows.length,
+    clipped:!!res.clipped, tax:st.taxOn ? res.taxEnd + res.taxPaid : null, taxOnWithdrawals:st.taxOn ? res.taxPaid : null, net:st.taxOn ? res.net : null, real:st.inflOn ? res.real : null};
+}
+function apiRows(res, st, by){
+  var one = function(r, o){ o.start = r.start; o.deposits = r.dep; o.withdrawals = r.wd; o.interest = r.interest; o.end = r.end; o.cumDeposits = r.cumDep; o.cumWithdrawals = r.cumWd; o.cumInterest = r.cumInt; return o; };
+  var tail = function(l, o){ if (st.taxOn){ o.taxDue = l.taxDue; o.net = l.net; } if (st.inflOn) o.real = l.real; return o; };
+  if (by === 'y') return byYear(res.rows).map(function(y){ return tail(y.months[y.months.length-1], one(y, {year:y.y, monthsInYear:y.months.length})); });
+  return res.rows.map(function(r){ return tail(r, one(r, {month:r.m})); });
+}
+var API_KEYS = Object.keys(DEFAULTS), API_FLOW = ['rate','parts','name','value','freq','timing','pct','limit','from','to','res','min'];
+function apiCheck(o, allowed, what){
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error(what + ': an object is expected');
+  var bad = Object.keys(o).filter(function(k){ return allowed.indexOf(k) < 0; });
+  if (bad.length) throw new Error(what + ': unknown ' + (bad.length > 1 ? 'names ' : 'name ') + bad.join(', ') + '. Allowed: ' + allowed.join(', '));
+}
+function apiMerge(patch){
+  var s = clone(state); if (patch === undefined) return s; apiCheck(patch, API_KEYS, 'state');
+  Object.keys(patch).forEach(function(k){
+    if (k === 'deposits' || k === 'withdrawals'){ if (!Array.isArray(patch[k])) throw new Error(k + ': a list is expected'); patch[k].forEach(function(f){ apiCheck(f, API_FLOW, k); }); s[k] = clone(patch[k]).map(apiFlow); }
+    else s[k] = patch[k];
+  });
+  return cfgClean(s);
+}
+function apiFlow(f){ var d = {res:'y', name:'', pct:100, freq:'1', timing:'begin', value:0, limit:false, from:1, to:TO_END}; Object.keys(f).forEach(function(k){ d[k] = f[k]; });
+  if (f.limit === undefined && (f.from !== undefined || f.to !== undefined)) d.limit = true; return d; }
+function apiCompute(st){ var e = clone(st); if (st.incomeMode) e.deposits.forEach(function(f){ f.value = f.value*pctOf(f)/100; }); return afterTax(simulate(e, new Date().getFullYear()), e, st); }
+function apiKind(k){ if (k === 'deposits' || k === 'deposit') return 'deposits'; if (k === 'withdrawals' || k === 'withdrawal') return 'withdrawals'; throw new Error('kind must be "deposits" or "withdrawals"'); }
+function apiAt(kind, i){ if (!(Number.isInteger(i) && i >= 0 && i < state[kind].length)) throw new Error(kind + ': no item at index ' + i + ' (there are ' + state[kind].length + ')'); return i; }
+function apiPut(s){ cfgApply(cfgClean(s)); return clone(state); }
+var API_HELP = {
+  'help()': 'this list',
+  'version': 'version of the tool',
+  'get()': 'the current inputs',
+  'set(patch)': 'change inputs, e.g. {"rate":7,"duration":20}. deposits / withdrawals given here replace the whole list',
+  'replace(state)': 'replace all inputs; anything not given goes back to its default',
+  'reset()': 'back to the defaults',
+  'addDeposit(flow) / addWithdrawal(flow)': 'flow: {name,value,rate (own rate of a deposit; null follows the general rate),parts:[{value,note}] (several amounts; value becomes their sum),freq:"1|2|3|6|12" months,timing:"begin|end",pct,limit,from,to (months, 1200 = to the end),res:"y|m",min}. Returns its index',
+  'updateFlow(kind,index,patch)': 'change one deposit or withdrawal',
+  'removeFlow(kind,index) / clearFlows(kind)': 'remove one or all',
+  'result()': 'the totals now on screen',
+  'rows("m"|"y")': 'the balance table, by month or by year',
+  'sources()': 'the return-by-source table',
+  'simulate(patch)': 'calculate with changed inputs without touching the screen. Returns {summary, inputs}; add true as a second value to get the monthly rows as well',
+  'sweep(key,values,patch)': 'simulate once per value of one input, e.g. sweep("rate",[4,6,8])',
+  'solve({key,target,metric,min,max,patch})': 'find the value of one numeric input that brings a result (default "final") to the target. Works only when the result moves in one direction with the input',
+  'configs.list() / save(name) / load(name) / remove(name) / exportAll() / importAll(obj)': 'saved configurations',
+  'ui.get() / ui.set({lang,skin,textSize,chartView,tableView,zoom,collapsed:{id:bool},order:[ids]})': 'appearance and layout',
+  'ui.collapseAll() / ui.expandAll()': 'fold or open every section',
+  'exportExcel()': 'same as the Excel button',
+  'on("change",fn)': 'call fn(summary) after every recalculation. Returns a function that stops it',
+  'run(command)': 'text form of all of the above: {"cmd":"set","args":[{"rate":7}]} or a list of such commands. Returns the result, or a list of results'
+};
+var calc = {
+  version: VERSION,
+  help: function(){ return clone(API_HELP); },
+  get: function(){ return clone(state); },
+  set: function(patch){ if (patch === undefined) throw new Error('set: nothing to set'); return apiPut(apiMerge(patch)); },
+  replace: function(st){ apiCheck(st, API_KEYS, 'state'); var keep = state; state = clone(DEFAULTS); try{ var c = apiMerge(st); }finally{ state = keep; } return apiPut(c); },
+  reset: function(){ return apiPut(clone(DEFAULTS)); },
+  addDeposit: function(f){ return calc._add('deposits', f); }, addWithdrawal: function(f){ return calc._add('withdrawals', f); },
+  _add: function(kind, f){ f = f || {}; apiCheck(f, API_FLOW, kind); if (state[kind].length >= 50) throw new Error(kind + ': at most 50'); var s = clone(state); s[kind].push(apiFlow(f)); apiPut(s); return state[kind].length - 1; },
+  updateFlow: function(kind, i, patch){ kind = apiKind(kind); apiAt(kind, i); apiCheck(patch, API_FLOW, kind); var s = clone(state); Object.keys(patch).forEach(function(k){ s[kind][i][k] = patch[k]; }); apiPut(s); return clone(state[kind][i]); },
+  removeFlow: function(kind, i){ kind = apiKind(kind); apiAt(kind, i); var s = clone(state); s[kind].splice(i, 1); apiPut(s); return state[kind].length; },
+  clearFlows: function(kind){ kind = apiKind(kind); var s = clone(state); s[kind] = []; apiPut(s); return 0; },
+  result: function(){ return apiSummary(result, state); },
+  rows: function(by){ return apiRows(result, state, by === 'y' ? 'y' : 'm'); },
+  sources: function(){ var eff = effParams(); return sources(eff, new Date().getFullYear()).map(function(x){ return {name:x.name, invested:x.dep, end:x.end, gain:x.end - x.dep}; }); },
+  simulate: function(patch, withRows){ var st = apiMerge(patch), r = apiCompute(st), o = {summary:apiSummary(r, st), inputs:st}; if (withRows) o.rows = apiRows(r, st, 'm'); return o; },
+  sweep: function(key, values, patch){
+    if (API_KEYS.indexOf(key) < 0 || key === 'deposits' || key === 'withdrawals') throw new Error('sweep: key must be one of the plain inputs');
+    if (!Array.isArray(values) || !values.length || values.length > 500) throw new Error('sweep: give a list of 1 to 500 values');
+    return values.map(function(v){ var q = Object.assign({}, patch || {}); q[key] = v; var st = apiMerge(q), o = apiSummary(apiCompute(st), st); o.value = st[key]; return o; });
+  },
+  solve: function(o){
+    apiCheck(o, ['key','target','metric','min','max','patch'], 'solve');
+    var metric = o.metric || 'final', NUMS = ['initial','rate','duration','taxRate','inflRate'];
+    if (NUMS.indexOf(o.key) < 0) throw new Error('solve: key must be one of ' + NUMS.join(', '));
+    if (typeof o.target !== 'number' || !isFinite(o.target)) throw new Error('solve: target must be a number');
+    var f = function(v){ var q = Object.assign({}, o.patch || {}); q[o.key] = v; var st = apiMerge(q), m = apiSummary(apiCompute(st), st)[metric];
+      if (typeof m !== 'number') throw new Error('solve: metric "' + metric + '" is not available with these inputs'); return m - o.target; };
+    var lo = o.min === undefined ? 0 : +o.min, hi = o.max === undefined ? (o.key === 'initial' ? Math.max(1e6, Math.abs(o.target)*10) : 100) : +o.max;
+    var a = f(lo), b = f(hi);
+    if (!isFinite(a) || !isFinite(b) || a*b > 0) return {found:false, reason:'the target is not between the results at min and max', min:lo, max:hi, atMin:a + o.target, atMax:b + o.target};
+    for (var i = 0; i < 80 && hi - lo > 1e-9; i++){ var mid = (lo + hi)/2, c = f(mid); if ((c > 0) === (b > 0)){ hi = mid; b = c; } else { lo = mid; a = c; } }
+    var v = (lo + hi)/2; return {found:true, key:o.key, value:v, metric:metric, reached:f(v) + o.target};
+  },
+  configs: {
+    list: function(){ return Object.keys(configs); },
+    save: function(n){ n = String(n == null ? '' : n).trim().slice(0, 60); if (!n || badName(n)) throw new Error('configs.save: a name is needed'); var had = own(configs, n); configs[n] = clone(state); cfgWrite(); cfgRender(n); return {name:n, overwritten:had}; },
+    load: function(n){ var c = own(configs, n) ? cfgClean(configs[n]) : null; if (!c) throw new Error('configs.load: no configuration named ' + n); cfgApply(c); cfgRender(n); return clone(state); },
+    remove: function(n){ if (!own(configs, n)) throw new Error('configs.remove: no configuration named ' + n); delete configs[n]; cfgWrite(); cfgRender(); return Object.keys(configs); },
+    exportAll: function(){ return clone(configs); },
+    importAll: function(o){ if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('configs.importAll: an object of name -> inputs is expected'); var n = 0;
+      Object.keys(o).forEach(function(k){ var c = cfgClean(o[k]), nm = String(k).slice(0, 60); if (c && nm && !badName(nm)){ configs[nm] = c; n++; } }); cfgWrite(); cfgRender($('cfgList').value); return {imported:n, names:Object.keys(configs)}; }
+  },
+  ui: {
+    get: function(){ return {lang:lang, skin:prefs.skin || '', textSize:fsClean(prefs.fs), chartView:state.chartView, tableView:state.tableView, zoom:zoom, collapsed:clone(layout.collapsed), order:secList().map(function(x){ return x.id; }),
+      skins:Array.prototype.map.call($('skin').options, function(o){ return o.value; }), textSizes:FS_STEPS.slice()}; },
+    set: function(o){
+      apiCheck(o, ['lang','skin','textSize','chartView','tableView','zoom','collapsed','order'], 'ui');
+      var ids = secList().map(function(x){ return x.id; }), skins = Array.prototype.map.call($('skin').options, function(x){ return x.value; });
+      if (o.lang !== undefined && o.lang !== 'he' && o.lang !== 'en') throw new Error('ui: lang must be "he" or "en"');
+      if (o.skin !== undefined && skins.indexOf(o.skin) < 0) throw new Error('ui: skin must be one of ' + JSON.stringify(skins));
+      if (o.textSize !== undefined && FS_STEPS.indexOf(+o.textSize) < 0) throw new Error('ui: textSize must be one of ' + FS_STEPS.join(', '));
+      ['chartView','tableView'].forEach(function(k){ if (o[k] !== undefined && o[k] !== 'y' && o[k] !== 'm') throw new Error('ui: ' + k + ' must be "y" or "m"'); });
+      if (o.collapsed !== undefined){ apiCheck(o.collapsed, ids, 'ui.collapsed'); }
+      if (o.order !== undefined && (!Array.isArray(o.order) || o.order.slice().sort().join() !== ids.slice().sort().join())) throw new Error('ui: order must list every section once: ' + ids.join(', '));
+      if (o.zoom !== undefined && !(+o.zoom >= 1)) throw new Error('ui: zoom must be 1 or more');
+      if (o.order){ var main = document.querySelector('main'), foot = main.querySelector('footer'); o.order.forEach(function(id){ main.insertBefore($(id), foot); }); }
+      if (o.collapsed) Object.keys(o.collapsed).forEach(function(id){ layout.collapsed[id] = !!o.collapsed[id]; });
+      if (o.order || o.collapsed){ layRefresh(); laySave(); }
+      if (o.chartView !== undefined) state.chartView = o.chartView; if (o.tableView !== undefined) state.tableView = o.tableView;
+      if (o.lang !== undefined || o.skin !== undefined || o.textSize !== undefined){ if (o.lang !== undefined) prefs.lang = o.lang; if (o.skin !== undefined) prefs.skin = o.skin; if (o.textSize !== undefined) prefs.fs = +o.textSize; applyPrefs(true); }
+      else recalc();
+      if (o.zoom !== undefined){ var g = chartGeo, n = g ? g.n : 0; setZoom(Math.min(+o.zoom, zoomMax(chartPts.length || n || 1))); }
+      return calc.ui.get();
+    },
+    collapseAll: function(){ $('colAll').click(); return clone(layout.collapsed); }, expandAll: function(){ $('expAll').click(); return clone(layout.collapsed); }
+  },
+  exportExcel: function(){ return exportXlsx(); },
+  on: function(ev, fn){ if (ev !== 'change' || typeof fn !== 'function') throw new Error('on: on("change", fn)'); var s = {ev:ev, fn:fn}; apiSubs.push(s); return function(){ var i = apiSubs.indexOf(s); if (i >= 0) apiSubs.splice(i, 1); }; },
+  run: function(cmd){
+    if (typeof cmd === 'string'){ try{ cmd = JSON.parse(cmd); }catch(e){ throw new Error('run: not valid JSON - ' + e.message); } }
+    if (Array.isArray(cmd)) return cmd.map(function(c){ return calc.run(c); });
+    if (!cmd || typeof cmd.cmd !== 'string') throw new Error('run: expected {"cmd":"name","args":[...]}');
+    var path = cmd.cmd.split('.'), t = calc, i;
+    for (i = 0; i < path.length; i++){ if (path[i].charAt(0) === '_' || path[i] === 'on' || path[i] === 'run' || !own(t, path[i])) throw new Error('run: unknown command "' + cmd.cmd + '". Try {"cmd":"help"}'); if (i < path.length - 1) t = t[path[i]]; }
+    var fn = t[path[path.length-1]], args = cmd.args === undefined ? [] : (Array.isArray(cmd.args) ? cmd.args : [cmd.args]);
+    return typeof fn === 'function' ? fn.apply(t, args) : fn;
+  }
+};
+window.calc = calc;
+function start(saved){
+  var s = saved && saved.initial !== undefined ? saved : null; cloud.hot = !!s;
+  if (!s){ try{ s = JSON.parse(localStorage.getItem(KEY)); }catch(e){} }
+  state = cfgClean(Object.assign(clone(DEFAULTS), s && typeof s === 'object' && !Array.isArray(s) ? s : {}));
+  $('verTop').textContent = VERSION; $('verBot').textContent = VERSION;
+  // long explanations are folded behind a small "i" button, to save vertical room
+  document.querySelectorAll('.opt .note').forEach(function(n){
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'info'; b.textContent = 'i'; b.setAttribute('aria-expanded', 'false');
+    n.hidden = true; n.parentNode.insertBefore(b, n);
+    b.addEventListener('click', function(){ n.hidden = !n.hidden; b.setAttribute('aria-expanded', String(!n.hidden)); });
+  });
+  layInit(); prefsInit(); fillInputs(); recalc(); cfgInit(); layRefresh();
+  if (lang === 'en') cfgMsg(TR('', 'To pass to someone else or back up, export to file.'));
+  if (window.claude && claude.hot && claude.hot.snapshot) claude.hot.snapshot(function(){ return state; });
+  cloud.quiet = false; cloudShow(); cloudInit();
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') cloudFlush(); });
+  window.addEventListener('pagehide', cloudFlush); window.addEventListener('online', cloudFlush);
+
+  $('age').addEventListener('input', function(){ state.age = Math.min(120, Math.max(0, Math.round(num(this.value)))); recalc(); document.querySelectorAll('.flow').forEach(ageBubbles); });
+  $('ageOn').addEventListener('change', function(){ state.ageOn = this.checked; document.querySelectorAll('.flow').forEach(ageBubbles); });
+  ['taxOn','inflOn','incomeMode','ageOn'].forEach(function(k){ $(k).addEventListener('change', function(){ state[k] = this.checked; if (k==='incomeMode') renderFlows('deposits'); recalc(); }); });
+  ['taxRate','inflRate'].forEach(function(k){ $(k).addEventListener('input', function(){ state[k] = Math.min(100, Math.max(0, dec(this.value))); recalc(); }); });
+  // when the field is left, it shows the value that is really used (after limits and clean-up)
+  ['rate','duration','taxRate','inflRate','age'].forEach(function(k){ $(k).addEventListener('change', function(){ this.value = state[k]; }); });
+  var reRange = function(k){ if (k==='duration' || k==='durUnit'){ renderFlows('deposits'); renderFlows('withdrawals'); } };
+  ['initial','rate','duration'].forEach(function(k){ $(k).addEventListener('input', function(){ state[k] = Math.max(0, k === 'initial' ? Math.round(num(this.value)) : dec(this.value)); reRange(k); recalc(); }); });
+  ['ratePeriod','durUnit','yearType','compFreq'].forEach(function(k){ $(k).addEventListener('change', function(){ state[k] = this.value; reRange(k); recalc(); }); });
+  // Thousands separators appear while typing in every amount field; the caret stays after the same digit.
+  document.addEventListener('input', function(e){
+    var el = e.target; if (!el.matches || !el.matches('[data-money]')) return;
+    var raw = asc(el.value), pos = el.selectionStart == null ? raw.length : el.selectionStart, keep = raw.slice(0, pos).replace(/[^\d.]/g, '').length;
+    var parts = raw.replace(/[^\d.]/g, '').split('.'), out = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (parts.length > 1 ? '.' + parts.slice(1).join('') : '');
+    if (out === el.value) return;
+    el.value = out;
+    var i = 0; while (i < out.length && keep > 0){ if (/[\d.]/.test(out[i])) keep--; i++; }
+    try{ el.setSelectionRange(i, i); }catch(err){}
+  }, true);
+  document.addEventListener('focusout', function(e){ if (e.target.matches && e.target.matches('[data-money]')) e.target.value = grp(num(e.target.value)); });
+  // A caret before the first digit makes Backspace do nothing, which is annoying on a phone. So: a tap that lands the caret at the very
+  // start of a number moves it to the end, and Backspace at the very start deletes the first digit.
+  var isNumField = function(el){ return !!(el && el.matches && el.matches('input[type=text]:not(.txt):not(#cfgName)')); };
+  var atStart = function(el){ return isNumField(el) && el.value !== '' && el.selectionStart === 0 && el.selectionEnd === 0; };
+  var eatFirst = function(el){ el.value = el.value.slice(1); try{ el.setSelectionRange(0, 0); }catch(err){} el.dispatchEvent(new Event('input', {bubbles:true})); };
+  document.addEventListener('click', function(e){ var el = e.target; if (atStart(el)) el.setSelectionRange(el.value.length, el.value.length); }, true);
+  document.addEventListener('beforeinput', function(e){ if (e.inputType === 'deleteContentBackward' && atStart(e.target)){ e.preventDefault(); eatFirst(e.target); } }, true);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Backspace' && atStart(e.target)){ e.preventDefault(); eatFirst(e.target); } }, true);
+  // Delete and Backspace step over a thousands separator instead of getting stuck on it
+  document.addEventListener('keydown', function(e){
+    var el = e.target; if (!el.matches || !el.matches('[data-money]') || el.selectionStart !== el.selectionEnd) return; var c = el.selectionStart;
+    if (e.key === 'Delete' && el.value[c] === ',') el.setSelectionRange(c+1, c+1);
+    if (e.key === 'Backspace' && el.value[c-1] === ',') el.setSelectionRange(c-1, c-1);
+  }, true);
+
+  function flowEvt(e){
+    var box = e.target.closest('.flow'); if (!box || !e.target.dataset.k) return;
+    var f = state[box.dataset.kind][+box.dataset.i], k = e.target.dataset.k;
+    if (k==='limit'){ f.limit = e.target.checked; if (f.limit){ f.from = 1; f.to = TO_END; } var lid = e.target.id; renderFlows(box.dataset.kind); if ($(lid)) $(lid).focus(); }
+    else if (k==='freq' || k==='timing') f[k] = e.target.value;
+    else if (k==='value') f.value = Math.max(0, Math.round(num(e.target.value)));
+    else if (k==='part' || k==='note'){ var q = f.parts && f.parts[+e.target.dataset.p]; if (!q) return;
+      if (k==='note'){ q.note = e.target.value.slice(0, 40); save(); return; }
+      q.value = Math.max(0, Math.round(num(e.target.value))); f.value = partSum(f); var tt = box.querySelector('.ptot'); if (tt) tt.textContent = '₪' + grp(f.value); }
+    else if (k==='name') f.name = e.target.value.slice(0, 40);
+    else if (k==='pct') f.pct = Math.min(100, Math.max(0, dec(e.target.value)));
+    else if (k==='rate'){ var tv = e.target.value.trim(); f.rate = tv === '' ? null : Math.max(0, dec(tv)); if (f.rate === state.rate) f.rate = null;   // emptied, or typed equal to the general rate: back to following it
+      e.target.classList.toggle('inh', f.rate == null); var rl = e.target.parentNode.querySelector('.rl'); if (rl) rl.textContent = rateLbl(f); }
+    else {
+      var U = rngUnit(f), u = Math.max(1, Math.round(num(e.target.value)));
+      f[k] = k === 'from' ? (u-1)*U+1 : toEnd(u*U);
+      if (e.target.type === 'range'){ if (k==='from' && f.from > f.to) f.to = toEnd(u*U); if (k==='to' && f.to < f.from) f.from = (u-1)*U+1; }
+      rngSync(box, e.target.type === 'range' ? null : e.target);
+    }
+    recalc();
+  }
+  ['deps','wds'].forEach(function(id){
+    $(id).addEventListener('focusout', function(e){ var bx = e.target.closest('.flow'), k = e.target.dataset.k;
+      if (bx && k === 'rate'){ var fr = state[bx.dataset.kind][+bx.dataset.i]; e.target.value = fr.rate == null ? state.rate : fr.rate; } if (bx && e.target.type === 'text' && (k === 'from' || k === 'to')) rngSync(bx); });
+    $(id).addEventListener('input', function(e){ if (e.target.tagName !== 'SELECT') flowEvt(e); }); $(id).addEventListener('change', function(e){ if (e.target.tagName==='SELECT') flowEvt(e); });
+    $(id).addEventListener('click', function(e){
+      if (e.target.dataset.res){
+        var bx = e.target.closest('.flow'), fw = state[bx.dataset.kind][+bx.dataset.i]; fw.res = e.target.dataset.res;
+        if (fw.res === 'y'){ fw.from = Math.floor((fw.from-1)/12)*12+1; fw.to = toEnd(Math.ceil(fw.to/12)*12); }  // snap to whole years
+        var kq = bx.dataset.kind, iq = bx.dataset.i, rq = fw.res; renderFlows(kq); recalc();
+        var nb2 = document.querySelector('.flow[data-kind="'+kq+'"][data-i="'+iq+'"] [data-res="'+rq+'"]'); if (nb2) nb2.focus(); return;
+      }
+      var act = e.target.closest('[data-act]'); if (!act) return;
+      var box = e.target.closest('.flow');
+      if (act.dataset.act === 'min'){   // fold or open one deposit / withdrawal card
+        var fm = state[box.dataset.kind][+box.dataset.i], kd = box.dataset.kind, ix = box.dataset.i; fm.min = !fm.min; renderFlows(kd); save();
+        var nb = document.querySelector('.flow[data-kind="'+kd+'"][data-i="'+ix+'"] .ft'); if (nb) nb.focus(); return;
+      }
+      if (act.dataset.act === 'padd' || act.dataset.act === 'pdel'){
+        var fp = state[box.dataset.kind][+box.dataset.i], kp = box.dataset.kind, ip = box.dataset.i, sel;
+        if (act.dataset.act === 'padd'){ if (!fp.parts) fp.parts = [{value:fp.value, note:''}]; if (fp.parts.length >= 20) return; fp.parts.push({value:0, note:''}); sel = '#'+kp+'-'+ip+'-part'+(fp.parts.length-1); }
+        else { fp.parts.splice(+act.dataset.p, 1); if (fp.parts.length === 1 && !fp.parts[0].note.trim()){ fp.value = fp.parts[0].value; delete fp.parts; } else fp.value = partSum(fp); sel = '.flow[data-kind="'+kp+'"][data-i="'+ip+'"] .padd'; }
+        renderFlows(kp); recalc(); var np = document.querySelector(sel); if (np) np.focus(); return;
+      }
+      if (act.dataset.act !== 'del') return;
+      var kd2 = box.dataset.kind, at = +box.dataset.i, nm2 = flowName(kd2, state[kd2][at], at), gone = state[kd2].splice(at, 1)[0]; renderFlows(kd2); recalc(); $(kd2 === 'deposits' ? 'addDep' : 'addWd').focus();
+      offerUndo(TR('הוסר:','Removed:') + ' ' + nm2, function(){ state[kd2].splice(Math.min(at, state[kd2].length), 0, gone); renderFlows(kd2); recalc(); });
+    });
+  });
+  function add(kind){ state[kind].push({res:'y', name:'', pct:100, freq:'1', timing:'begin', value:1000, limit:false, from:1, to:totalMonths()}); renderFlows(kind); recalc(); }
+  $('addDep').addEventListener('click', function(){ add('deposits'); });
+  $('addWd').addEventListener('click', function(){ add('withdrawals'); });
+  $('xlsx').addEventListener('click', exportXlsx);
+  $('reset').addEventListener('click', function(){
+    var prev = clone(state); state = clone(DEFAULTS); openYears = {}; zoom = 1; pan = 0; fillInputs(); recalc();
+    offerUndo(TR('הנתונים אופסו לברירת המחדל.','Inputs were reset to the defaults.'), function(){ state = prev; fillInputs(); recalc(); });
+  });
+  $('undoBtn').addEventListener('click', function(){ var f = undoFn; undoHide(); if (f) f(); });
+  document.querySelectorAll('[data-cv]').forEach(function(b){ b.addEventListener('click', function(){ state.chartView = b.dataset.cv; zoom = 1; pan = 0; recalc(); }); });
+  // when a zoom button disables itself, keyboard focus moves to its neighbour instead of being lost
+  $('zIn').addEventListener('click', function(){ setZoom(zoom*2); if (this.disabled) $('zOut').focus(); }); $('zOut').addEventListener('click', function(){ setZoom(zoom/2); if (this.disabled) $('zIn').focus(); });
+  $('zReset').addEventListener('click', function(){ setZoom(1); });
+  $('zPan').addEventListener('input', function(){ pan = this.value/1000; unhover(); drawChart(); });
+  document.querySelectorAll('[data-tv]').forEach(function(b){ b.addEventListener('click', function(){ state.tableView = b.dataset.tv; recalc(); }); });
+  $('tbody').addEventListener('click', function(e){ var tr = e.target.closest('tr.yr'); if (!tr) return; var y = tr.dataset.y, kb = !!e.target.closest('.togb'); openYears[y] = !openYears[y]; drawTable();
+    if (kb){ var nb3 = document.querySelector('#tbody tr.yr[data-y="'+y+'"] .togb'); if (nb3) nb3.focus(); } });
+  var svg = $('chart'); svg.addEventListener('pointermove', hover); svg.addEventListener('pointerdown', hover); svg.addEventListener('pointerleave', function(ev){ if (ev.pointerType && ev.pointerType !== 'mouse') return; unhover(); });   // a touched point stays selected after the finger lifts
+  window.addEventListener('resize', function(){ unhover(); drawChart(); });
+}
+if (window.claude && claude.hot && claude.hot.ready) claude.hot.ready(start); else start((window.claude && claude.hot && claude.hot.data) || {});
+</script>
+</body>
+</html>

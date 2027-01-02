@@ -384,6 +384,9 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.reload(); await p.waitForTimeout(300); ok('the own rate survives a reload', (await p.inputValue('#deposits-0-rate')) === '5');
   await p.click('#deps .flow >> nth=0 >> .ft'); ok('a folded card shows its own rate', /5%/.test(await p.innerText('#deps .flow >> nth=0'))); await p.click('#deps .flow >> nth=0 >> .ft');
   await p.fill('#deposits-0-rate', ''); await p.locator('#rate').focus(); ok('emptying the field returns to the general rate', (await p.inputValue('#deposits-0-rate')) === '10' && (await p.evaluate(() => state.deposits[0].rate)) === null && (await fin2()) === 90573315);
+  await p.fill('#deposits-0-rate', '6'); await p.fill('#deposits-0-rate', '10'); await p.locator('#duration').focus();
+  ok('typing the general rate in the deposit links it back', (await p.evaluate(() => state.deposits[0].rate)) === null && /לפי הנתונים/.test(await p.innerText('#deps .flow >> nth=0')));
+  await p.fill('#rate', '9'); ok('and it follows the general rate again', (await p.inputValue('#deposits-0-rate')) === '9'); await p.fill('#rate', '10');
   await p.click('#addWd'); ok('withdrawals have no rate field', (await p.$('#withdrawals-0-rate')) === null);
   ok('api: rate on a deposit', (await p.evaluate(() => { const i = calc.addDeposit({ value: 100, rate: 3 }); return calc.get().deposits[i].rate; })) === 3);
   await p.close();
