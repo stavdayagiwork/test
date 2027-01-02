@@ -390,6 +390,19 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   await p.click('#addWd'); ok('withdrawals have no rate field', (await p.$('#withdrawals-0-rate')) === null);
   ok('api: rate on a deposit', (await p.evaluate(() => { const i = calc.addDeposit({ value: 100, rate: 3 }); return calc.get().deposits[i].rate; })) === 3);
   await p.close();
+  // --- switching a deposit or withdrawal off
+  p = await open(1100); const fin3 = async () => Math.round(await p.evaluate(() => result.end));
+  ok('cards are counted by default', await p.isChecked('#deposits-0-on') && await p.isChecked('#deposits-1-on') && (await fin3()) === 90573315);
+  await p.uncheck('#deposits-1-on'); const one = await fin3();
+  ok('an unticked deposit is left out, the numbers stay in the card', one === Math.round(await p.evaluate(() => calc.simulate({ deposits: [{ value: 14500 }] }).summary.final)) && (await p.inputValue('#deposits-1-value')) === '7,000' && await p.$eval('#deps .flow >> nth=1', e => e.classList.contains('off')) && await p.isVisible('#deps .flow >> nth=1 >> .offtag'));
+  ok('the totals follow', /6,090,000/.test(await T(p, 'rDep')) && /לא בחישוב/.test(await T(p, 'srcBody')));
+  await p.reload(); await p.waitForTimeout(300); ok('the off state survives a reload', !(await p.isChecked('#deposits-1-on')) && (await fin3()) === one);
+  await p.click('#deps .flow >> nth=1 >> .ft'); ok('a folded card keeps its checkbox', await p.isVisible('#deposits-1-on')); await p.check('#deposits-1-on');
+  ok('ticking it again restores the result', (await fin3()) === 90573315 && !(await p.$eval('#deps .flow >> nth=1', e => e.classList.contains('off'))));
+  await p.click('#addWd'); const withWd = await fin3(); await p.uncheck('#withdrawals-0-on'); ok('the same for a withdrawal', withWd < 90573315 && (await fin3()) === 90573315 && /₪0/.test(await T(p, 'rWd')));
+  ok('api: off', (await p.evaluate(() => { calc.updateFlow('deposits', 0, { off: true }); return calc.get().deposits[0].off; })) === true && !(await p.isChecked('#deposits-0-on')));
+  ok('no side scroll at 320 with the checkbox', await (async () => { await p.setViewportSize({ width: 320, height: 700 }); await p.waitForTimeout(150); return !(await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)); })());
+  await p.close();
   // account storage races
   const slow = (ms, extra) => `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
       get: async () => { await new Promise(r => setTimeout(r, ${ms})); const v = localStorage.getItem('__fake:' + path); return { exists: v !== null, data: () => JSON.parse(v), metadata: { fromCache: false } }; },

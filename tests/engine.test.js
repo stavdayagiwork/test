@@ -144,5 +144,12 @@ ok('400 random scenarios keep the identities', bad === 0, {bad});
   ok('withdrawals come from all pots in proportion, never below zero', w.rows.every(q => q.end >= -1e-9) && w.end < S({initial:5000, rate:10, duration:15, deposits:[dep({value:400, rate:3})]}).end);
   const c = S({initial:100, duration:2, deposits:[dep({value:10, rate:2})], withdrawals:[dep({value:1e9})]}); ok('an oversized withdrawal empties every pot', c.clipped && Math.abs(c.end) < 1e-6); }
 
+// a deposit or withdrawal switched off
+{ const A = S({initial:1000, deposits:[dep({value:50})], withdrawals:[dep({value:20})]});
+  ok('an off deposit is left out', S({initial:1000, deposits:[dep({value:50}), dep({value:999, off:true})], withdrawals:[dep({value:20})]}).end === A.end);
+  ok('an off withdrawal is left out', S({initial:1000, deposits:[dep({value:50})], withdrawals:[dep({value:20}), dep({value:5, off:true})]}).end === A.end);
+  ok('an off deposit with its own rate is left out', S({initial:1000, deposits:[dep({value:50}), dep({value:999, rate:3, off:true})], withdrawals:[dep({value:20})]}).end === A.end);
+  ok('off:false counts', S({initial:1000, deposits:[dep({value:50, off:false})], withdrawals:[dep({value:20})]}).end === A.end); }
+
 console.log(E.VERSION + ' engine: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
