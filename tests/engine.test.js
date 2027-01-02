@@ -131,5 +131,18 @@ for (let k = 0; k < 400; k++){
 }
 ok('400 random scenarios keep the identities', bad === 0, {bad});
 
+// a deposit with a rate of its own
+{ const two = [dep({value:14500}), dep({value:7000})], A = S({initial:600000, duration:35, deposits:two});
+  near('own rate equal to the general rate changes nothing', S({initial:600000, duration:35, deposits:[dep({value:14500, rate:10}), dep({value:7000})]}).end, A.end);
+  ok('rate null or empty follows the general rate exactly', S({initial:600000, duration:35, deposits:[dep({value:14500, rate:null}), dep({value:7000, rate:''})]}).end === A.end);
+  near('a lone deposit at its own rate equals a run at that general rate', S({rate:10, deposits:[dep({rate:5})]}).end, S({rate:5, deposits:[dep({})]}).end);
+  const mix = S({initial:1000, rate:10, duration:20, deposits:[dep({value:300, rate:4}), dep({value:200, rate:7, freq:'12', timing:'end'})]});
+  near('mixed rates equal the sum of separate runs', mix.end, S({initial:1000, rate:10, duration:20}).end + S({rate:4, duration:20, deposits:[dep({value:300})]}).end + S({rate:7, duration:20, deposits:[dep({value:200, freq:'12', timing:'end'})]}).end);
+  near('mixed rates with daily compounding', S({initial:1000, compFreq:'daily', yearType:'365', deposits:[dep({rate:3})]}).end, S({initial:1000, compFreq:'daily', yearType:'365'}).end + S({rate:3, compFreq:'daily', yearType:'365', deposits:[dep({})]}).end);
+  const w = S({initial:5000, rate:10, duration:15, deposits:[dep({value:400, rate:3})], withdrawals:[dep({value:250, timing:'end'})]});
+  near('with withdrawals the balance identity holds', w.end, 5000 + w.totDep - w.totWd + w.totInt);
+  ok('withdrawals come from all pots in proportion, never below zero', w.rows.every(q => q.end >= -1e-9) && w.end < S({initial:5000, rate:10, duration:15, deposits:[dep({value:400, rate:3})]}).end);
+  const c = S({initial:100, duration:2, deposits:[dep({value:10, rate:2})], withdrawals:[dep({value:1e9})]}); ok('an oversized withdrawal empties every pot', c.clipped && Math.abs(c.end) < 1e-6); }
+
 console.log(E.VERSION + ' engine: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

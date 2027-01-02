@@ -373,6 +373,20 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { if (c) pass++; else { fail+
   ok('api: parts set the value', (await p.evaluate(() => { const i = calc.addDeposit({ parts: [{ value: 100, note: 'a' }, { value: 250 }] }); return calc.get().deposits[i].value; })) === 350);
   ok('no side scroll at 320 with several amounts', await (async () => { await p.setViewportSize({ width: 320, height: 700 }); await p.waitForTimeout(150); return !(await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)); })());
   await p.close();
+  // --- a deposit's own rate
+  p = await open(1100); const fin2 = async () => Math.round(await p.evaluate(() => result.end));
+  ok('a deposit shows the general rate until it is changed', (await p.inputValue('#deposits-0-rate')) === '10' && /לפי הנתונים/.test(await p.innerText('#deps .flow >> nth=0')) && (await fin2()) === 90573315);
+  await p.fill('#rate', '8'); ok('it follows a change of the general rate', (await p.inputValue('#deposits-0-rate')) === '8' && (await p.inputValue('#deposits-1-rate')) === '8');
+  const all8 = await fin2(); await p.fill('#deposits-0-rate', '5'); const mixed = await fin2();
+  ok('a rate set in the deposit lowers only that deposit', mixed < all8 && /נקבעה כאן/.test(await p.innerText('#deps .flow >> nth=0')) && (await p.evaluate(() => state.deposits[0].rate)) === 5 && (await p.evaluate(() => state.deposits[1].rate)) === null);
+  await p.fill('#rate', '10'); ok('a deposit with its own rate no longer follows the general one', (await p.inputValue('#deposits-0-rate')) === '5' && (await p.inputValue('#deposits-1-rate')) === '10');
+  ok('the result equals the sum of separate runs', Math.abs((await fin2()) - Math.round(await p.evaluate(() => { const a = calc.simulate({ deposits: [{ value: 7000 }] }).summary.final, b = calc.simulate({ initial: 0, rate: 5, deposits: [{ value: 14500 }] }).summary.final; return a + b; }))) <= 1);
+  await p.reload(); await p.waitForTimeout(300); ok('the own rate survives a reload', (await p.inputValue('#deposits-0-rate')) === '5');
+  await p.click('#deps .flow >> nth=0 >> .ft'); ok('a folded card shows its own rate', /5%/.test(await p.innerText('#deps .flow >> nth=0'))); await p.click('#deps .flow >> nth=0 >> .ft');
+  await p.fill('#deposits-0-rate', ''); await p.locator('#rate').focus(); ok('emptying the field returns to the general rate', (await p.inputValue('#deposits-0-rate')) === '10' && (await p.evaluate(() => state.deposits[0].rate)) === null && (await fin2()) === 90573315);
+  await p.click('#addWd'); ok('withdrawals have no rate field', (await p.$('#withdrawals-0-rate')) === null);
+  ok('api: rate on a deposit', (await p.evaluate(() => { const i = calc.addDeposit({ value: 100, rate: 3 }); return calc.get().deposits[i].rate; })) === 3);
+  await p.close();
   // account storage races
   const slow = (ms, extra) => `window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: path => ({
       get: async () => { await new Promise(r => setTimeout(r, ${ms})); const v = localStorage.getItem('__fake:' + path); return { exists: v !== null, data: () => JSON.parse(v), metadata: { fromCache: false } }; },
